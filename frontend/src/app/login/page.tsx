@@ -19,6 +19,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -31,6 +33,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPasswordError(null);
     setNotice(null);
     const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
@@ -72,7 +75,20 @@ export default function LoginPage() {
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPasswordError(null);
     setNotice(null);
+    if (newPassword.length < 6) {
+      setPasswordError(
+        isAm ? "የይለፍ ቃል ቢያንስ 6 ቁምፊዎች መሆን አለበት።" : "Password must be at least 6 characters long."
+      );
+      document.getElementById("new-password")?.focus();
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError(isAm ? "የይለፍ ቃሎቹ አይመሳሰሉም።" : "Passwords do not match.");
+      document.getElementById("new-password")?.focus();
+      return;
+    }
     const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
     try {
@@ -92,7 +108,12 @@ export default function LoginPage() {
       setConfirmPassword("");
       setMode("login");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Password reset failed.");
+      if (err instanceof ApiError && (err.data.new_password || err.data.confirm_password)) {
+        setPasswordError(err.message);
+        document.getElementById("new-password")?.focus();
+      } else {
+        setError(err instanceof ApiError ? err.message : "Password reset failed.");
+      }
     } finally {
       setBusy(false);
     }
@@ -307,17 +328,24 @@ export default function LoginPage() {
                 <label className="field-label" htmlFor="new-password">
                   {isAm ? "አዲስ የይለፍ ቃል" : "New password"}
                 </label>
+                {passwordError && (
+                  <div className="alert alert-error" role="alert" style={{ marginBlockEnd: 6, padding: "8px 12px", fontSize: 13.5 }}>
+                    {passwordError}
+                  </div>
+                )}
                 <div className="auth-input-wrap">
                   <input
                     id="new-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     enterKeyHint="next"
-                    minLength={8}
                     required
                     className="text-input"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
                   />
                   <button
                     type="button"
@@ -329,22 +357,38 @@ export default function LoginPage() {
                     <PasswordToggleIcon visible={showPassword} />
                   </button>
                 </div>
+                <span className="field-hint">
+                  {isAm ? "ቢያንስ 6 ቁምፊዎች።" : "At least 6 characters."}
+                </span>
               </div>
               <div className="field-group">
                 <label className="field-label" htmlFor="confirm-new-password">
                   {isAm ? "አዲስ የይለፍ ቃል ያረጋግጡ" : "Confirm new password"}
                 </label>
-                <input
-                  id="confirm-new-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  enterKeyHint="done"
-                  minLength={8}
-                  required
-                  className="text-input"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
+                <div className="auth-input-wrap">
+                  <input
+                    id="confirm-new-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    required
+                    className="text-input"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="auth-pw-toggle"
+                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    aria-pressed={showConfirmPassword}
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                  >
+                    <PasswordToggleIcon visible={showConfirmPassword} />
+                  </button>
+                </div>
               </div>
               <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
                 {busy ? (isAm ? "በማስቀመጥ ላይ…" : "Updating…") : isAm ? "የይለፍ ቃል ቀይር" : "Update password"}

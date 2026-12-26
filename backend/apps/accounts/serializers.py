@@ -31,12 +31,8 @@ def validate_aau_email(value: str) -> str:
 
 
 def validate_strong_password(value: str) -> str:
-    if len(value) < 8:
-        raise serializers.ValidationError("Password must be at least 8 characters long.")
-    if not re.search(r"[A-Z]", value):
-        raise serializers.ValidationError("Password must include at least one uppercase letter.")
-    if not re.search(r"\d", value):
-        raise serializers.ValidationError("Password must include at least one number.")
+    if len(value) < 6:
+        raise serializers.ValidationError("Password must be at least 6 characters long.")
     return value
 
 
@@ -49,8 +45,8 @@ class RegisterSerializer(serializers.Serializer):
     )
     department_id = serializers.IntegerField()
     year_level = serializers.ChoiceField(choices=YearLevel.choices, required=False, allow_null=True, allow_blank=True)
-    password = serializers.CharField(write_only=True, min_length=8, max_length=128)
-    confirm_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
+    password = serializers.CharField(write_only=True, min_length=6, max_length=128)
+    confirm_password = serializers.CharField(write_only=True, min_length=6, max_length=128)
 
     def validate_full_name(self, value: str) -> str:
         name = value.strip()
@@ -121,8 +117,8 @@ class ForgotPasswordSerializer(serializers.Serializer):
 class ResetPasswordSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=120)
     otp_code = serializers.RegexField(regex=r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
-    new_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
-    confirm_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
+    new_password = serializers.CharField(write_only=True, min_length=6, max_length=128)
+    confirm_password = serializers.CharField(write_only=True, min_length=6, max_length=128)
 
     def validate_email(self, value: str) -> str:
         return validate_aau_email(value)

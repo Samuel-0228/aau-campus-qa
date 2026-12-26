@@ -29,6 +29,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [otpCode, setOtpCode] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(false);
@@ -49,6 +51,7 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPasswordError(null);
     setNotice(null);
     const cleanEmail = email.trim().toLowerCase();
     if (!/^[a-z0-9._%+\-]+@aau\.edu\.et$/.test(cleanEmail)) {
@@ -59,8 +62,16 @@ export default function RegisterPage() {
       );
       return;
     }
+    if (password.length < 6) {
+      setPasswordError(
+        isAm ? "የይለፍ ቃል ቢያንስ 6 ቁምፊዎች መሆን አለበት።" : "Password must be at least 6 characters long."
+      );
+      document.getElementById("password")?.focus();
+      return;
+    }
     if (password !== confirmPassword) {
-      setError(isAm ? "የይለፍ ቃሎቹ አይመሳሰሉም።" : "Passwords do not match.");
+      setPasswordError(isAm ? "የይለፍ ቃሎቹ አይመሳሰሉም።" : "Passwords do not match.");
+      document.getElementById("password")?.focus();
       return;
     }
     setEmail(cleanEmail);
@@ -85,7 +96,12 @@ export default function RegisterPage() {
       setNotice(res.message);
       setStep("otp");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not send verification code.");
+      if (err instanceof ApiError && (err.data.password || err.data.confirm_password)) {
+        setPasswordError(err.message);
+        document.getElementById("password")?.focus();
+      } else {
+        setError(err instanceof ApiError ? err.message : "Could not send verification code.");
+      }
     } finally {
       setBusy(false);
     }
@@ -348,6 +364,11 @@ export default function RegisterPage() {
                 <label className="field-label" htmlFor="password">
                   {isAm ? "የይለፍ ቃል" : "Password"}
                 </label>
+                {passwordError && (
+                  <div className="alert alert-error" role="alert" style={{ marginBlockEnd: 6, padding: "8px 12px", fontSize: 13.5 }}>
+                    {passwordError}
+                  </div>
+                )}
                 <div className="auth-input-wrap">
                   <input
                     id="password"
@@ -356,10 +377,12 @@ export default function RegisterPage() {
                     autoComplete="new-password"
                     enterKeyHint="next"
                     required
-                    minLength={8}
                     className="text-input"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
                     aria-describedby="pw-hint"
                   />
                   <button
@@ -373,9 +396,7 @@ export default function RegisterPage() {
                   </button>
                 </div>
                 <span id="pw-hint" className="field-hint">
-                  {isAm
-                    ? "ቢያንስ 8 ፊደላት፣ 1 ትልቅ ፊደል እና 1 ቁጥር።"
-                    : "At least 8 characters, with 1 uppercase letter and 1 number."}
+                  {isAm ? "ቢያንስ 6 ቁምፊዎች።" : "At least 6 characters."}
                 </span>
               </div>
 
@@ -383,18 +404,31 @@ export default function RegisterPage() {
                 <label className="field-label" htmlFor="confirm_password">
                   {isAm ? "የይለፍ ቃል ያረጋግጡ" : "Confirm password"}
                 </label>
-                <input
-                  id="confirm_password"
-                  name="confirm_password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  enterKeyHint="done"
-                  required
-                  minLength={8}
-                  className="text-input"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
+                <div className="auth-input-wrap">
+                  <input
+                    id="confirm_password"
+                    name="confirm_password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    required
+                    className="text-input"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="auth-pw-toggle"
+                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    aria-pressed={showConfirmPassword}
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                  >
+                    <PasswordToggleIcon visible={showConfirmPassword} />
+                  </button>
+                </div>
               </div>
 
               <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
