@@ -1,4 +1,8 @@
-"""HTTPS email backend for Brevo transactional API (port 443; works on Render Free Tier)."""
+"""HTTPS email backend backed by a private Google Apps Script Web App relay.
+
+Works on Render Free Tier (uses HTTPS port 443 instead of blocked SMTP ports)
+and sends through your real Gmail / Google Workspace account with native SPF/DKIM.
+"""
 import email.utils
 import json
 import logging
@@ -10,85 +14,86 @@ from django.core.mail.backends.base import BaseEmailBackend
 
 logger = logging.getLogger(__name__)
 
-BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
 
-
-def build_brevo_payload(message) -> dict:
-    """Serialize a Django EmailMessage into Brevo v3 /smtp/email JSON payload."""
-    from_name, from_addr = email.utils.parseaddr(message.from_email or settings.DEFAULT_FROM_EMAIL)
-    if not from_addr:
-        from_name, from_addr = email.utils.parseaddr(settings.DEFAULT_FROM_EMAIL)
-
+def build_relay_payload(message, secret: str) -> dict:
+    """Serialize a Django EmailMessage into the JSON body expected by Apps Script."""
+    from_name, _ = email.utils.parseaddr(message.from_email or settings.DEFAULT_FROM_EMAIL)
     payload: dict = {
-        "sender": {
-            "name": from_name or "AAU Campus Q&A",
-            "email": from_addr,
-        },
-        "to": [{"email": addr} for addr in message.to],
+        "secret": secret,
+        "name": from_name or "AAU Campus Q&A",
+        "to": list(message.to),
         "subject": message.subject,
-        "textContent": message.body or "",
+        "body": message.body or "",
     }
-
-    if getattr(message, "cc", None):
-        payload["cc"] = [{"email": addr} for addr in message.cc]
-    if getattr(message, "bcc", None):
-        payload["bcc"] = [{"email": addr} for addr in message.bcc]
     if getattr(message, "reply_to", None):
-        payload["replyTo"] = {"email": message.reply_to[0]}
-
+        payload["replyTo"] = message.reply_to[0]
     for content, mimetype in getattr(message, "alternatives", ()):
         if mimetype == "text/html":
-            payload["htmlContent"] = content
+            payload["htmlBody"] = content
             break
-
     return payload
 
 
-class BrevoAPIEmailBackend(BaseEmailBackend):
-    """Send emails over HTTPS via Brevo's REST API instead of blocked SMTP ports."""
+class AppsScriptEmailBackend(BaseEmailBackend):
+    """POST emails over HTTPS to a secret-protected Google Apps Script Web App."""
 
     def send_messages(self, email_messages):
         if not email_messages:
             return 0
 
-        api_key = getattr(settings, "BREVO_API_KEY", "").strip()
-        if not api_key:
-            err = RuntimeError("BREVO_API_KEY is not configured.")
+        relay_url = getattr(settings, "EMAIL_RELAY_URL", "").strip()
+        relay_secret = getattr(settings, "EMAIL_RELAY_SECRET", "").strip()
+        if not relay_url or not relay_secret:
+            err = RuntimeError("EMAIL_RELAY_URL and EMAIL_RELAY_SECRET must be configured.")
             if not self.fail_silently:
                 raise err
             logger.error("%s", err)
             return 0
 
-        timeout = min(int(getattr(settings, "EMAIL_TIMEOUT", 10)), 15)
+        if not relay_url.startswith("https://"):
+            err = RuntimeError("EMAIL_RELAY_URL must use https://.")
+            if not self.fail_silently:
+                raise err
+            logger.error("%s", err)
+            return 0
+
+        timeout = min(int(getattr(settings, "EMAIL_TIMEOUT", 15)), 20)
         sent = 0
         for message in email_messages:
             if not message.to:
                 continue
-            payload = build_brevo_payload(message)
+            payload = build_relay_payload(message, relay_secret)
             req = urllib.request.Request(
-                BREVO_SEND_URL,
+                relay_url,
                 data=json.dumps(payload).encode("utf-8"),
                 headers={
                     "Accept": "application/json",
                     "Content-Type": "application/json",
-                    "api-key": api_key,
                 },
                 method="POST",
             )
             try:
+                # Google Apps Script returns 302 -> script.googleusercontent.com; urllib follows it with GET.
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    if 200 <= resp.status < 300:
-                        sent += 1
-                    else:
-                        body = resp.read().decode("utf-8", errors="replace")[:300]
-                        raise RuntimeError(f"Brevo API returned HTTP {resp.status}: {body}")
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    if not (200 <= resp.status < 300):
+                        raise RuntimeError(f"Email relay HTTP {resp.status}: {raw[:200]}")
+                    try:
+                        data = json.loads(raw)
+                    except json.JSONDecodeError as exc:
+                        raise RuntimeError(
+                            "Email relay returned non-JSON response (check Web App access is set to 'Anyone')."
+                        ) from exc
+                    if not data.get("ok"):
+                        raise RuntimeError(f"Email relay error: {data.get('error', 'unknown error')}")
+                    sent += 1
             except urllib.error.HTTPError as exc:
-                body = exc.read().decode("utf-8", errors="replace")[:300]
-                logger.error("Brevo API HTTP %s: %s", exc.code, body)
+                body = exc.read().decode("utf-8", errors="replace")[:200]
+                logger.error("Email relay HTTP %s: %s", exc.code, body)
                 if not self.fail_silently:
-                    raise RuntimeError(f"Brevo API HTTP {exc.code}: {body}") from exc
+                    raise RuntimeError(f"Email relay HTTP {exc.code}: {body}") from exc
             except Exception as exc:
-                logger.error("Brevo API request failed: %s", exc)
+                logger.error("Email relay request failed: %s", exc)
                 if not self.fail_silently:
                     raise
         return sent

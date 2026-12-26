@@ -230,46 +230,57 @@ def main():
         finally:
             temp_res.delete()
 
-    # Brevo HTTPS email backend & clean JSON 503 rollback when email delivery fails
+    # Google Apps Script HTTPS email relay & clean JSON 503 rollback when email delivery fails
     import json
     from unittest.mock import patch
     from django.core.mail import EmailMessage
-    from apps.core.email_backend import BrevoAPIEmailBackend, build_brevo_payload
+    from apps.core.email_backend import AppsScriptEmailBackend, build_relay_payload
     from apps.core.models import Department as CoreDept
 
     msg = EmailMessage(
         subject="OTP Check",
         body="Your code is 123456",
-        from_email="AAU Q&A <sender@example.com>",
+        from_email="AAU Q&A <sender@gmail.com>",
         to=["student@aau.edu.et"],
     )
-    payload = build_brevo_payload(msg)
+    payload = build_relay_payload(msg, "s3cr3t")
     check(
-        "Brevo payload parses sender, recipient & textContent",
-        payload["sender"] == {"name": "AAU Q&A", "email": "sender@example.com"}
-        and payload["to"] == [{"email": "student@aau.edu.et"}]
-        and payload["textContent"] == "Your code is 123456",
+        "Apps Script relay payload formats secret, name, to & body",
+        payload["secret"] == "s3cr3t"
+        and payload["name"] == "AAU Q&A"
+        and payload["to"] == ["student@aau.edu.et"]
+        and payload["body"] == "Your code is 123456",
         str(payload),
     )
 
     class _FakeResp:
-        status = 201
+        def __init__(self, raw: bytes, status: int = 200):
+            self._raw = raw
+            self.status = status
         def __enter__(self): return self
         def __exit__(self, *args): return False
-        def read(self): return b'{"messageId":"ok"}'
+        def read(self): return self._raw
 
-    with patch("django.conf.settings.BREVO_API_KEY", "xkeysib-test"), patch(
-        "urllib.request.urlopen", return_value=_FakeResp()
-    ) as mock_open:
-        sent_count = BrevoAPIEmailBackend(fail_silently=False).send_messages([msg])
+    with patch("django.conf.settings.EMAIL_RELAY_URL", "https://script.google.com/macros/s/test/exec"), patch(
+        "django.conf.settings.EMAIL_RELAY_SECRET", "s3cr3t"
+    ), patch("urllib.request.urlopen", return_value=_FakeResp(b'{"ok":true}')) as mock_open:
+        sent_count = AppsScriptEmailBackend(fail_silently=False).send_messages([msg])
         req_arg = mock_open.call_args.args[0]
         check(
-            "BrevoAPIEmailBackend POSTs over HTTPS with api-key header",
-            sent_count == 1
-            and req_arg.full_url == "https://api.brevo.com/v3/smtp/email"
-            and req_arg.get_header("Api-key") == "xkeysib-test",
+            "AppsScriptEmailBackend POSTs JSON over HTTPS and verifies ok=true",
+            sent_count == 1 and req_arg.full_url.startswith("https://script.google.com/"),
             f"sent={sent_count} url={req_arg.full_url}",
         )
+
+    html_rejected = False
+    with patch("django.conf.settings.EMAIL_RELAY_URL", "https://script.google.com/macros/s/test/exec"), patch(
+        "django.conf.settings.EMAIL_RELAY_SECRET", "s3cr3t"
+    ), patch("urllib.request.urlopen", return_value=_FakeResp(b"<html>Login</html>")):
+        try:
+            AppsScriptEmailBackend(fail_silently=False).send_messages([msg])
+        except RuntimeError:
+            html_rejected = True
+    check("AppsScriptEmailBackend rejects non-JSON HTML 200 response", html_rejected)
 
     fail_email = "p9-mail-fail@aau.edu.et"
     AppUser.objects.filter(email=fail_email).delete()

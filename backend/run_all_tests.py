@@ -17,11 +17,12 @@ STEPS = [
 
 
 def main():
-    # Isolate automated tests from external quotas (Brevo API/SMTP, Telegram API, Upstash Redis)
+    # Isolate automated tests from external quotas (Apps Script relay, Telegram API, Upstash Redis)
     # while still running against the live PostgreSQL `campus_qa_app` role.
     test_env = os.environ.copy()
     test_env["EMAIL_BACKEND"] = "django.core.mail.backends.locmem.EmailBackend"
-    test_env["BREVO_API_KEY"] = ""
+    test_env["EMAIL_RELAY_URL"] = ""
+    test_env["EMAIL_RELAY_SECRET"] = ""
     test_env["TELEGRAM_BOT_TOKEN"] = ""
     test_env["REDIS_URL"] = ""
 

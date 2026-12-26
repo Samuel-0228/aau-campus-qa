@@ -203,11 +203,16 @@ REST_FRAMEWORK = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB (CSV imports & course resources)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
-# Email (console in dev; Brevo HTTPS API on cloud hosts that block SMTP ports; SMTP fallback for local dev)
-BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+# Email (console in dev; Google Apps Script HTTPS relay on Render Free Tier; SMTP fallback for local dev)
+EMAIL_RELAY_URL = os.getenv("EMAIL_RELAY_URL", "").strip()
+EMAIL_RELAY_SECRET = os.getenv("EMAIL_RELAY_SECRET", "").strip()
 _configured_email_backend = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend").strip()
-if BREVO_API_KEY and _configured_email_backend in ("", "django.core.mail.backends.smtp.EmailBackend"):
-    EMAIL_BACKEND = "apps.core.email_backend.BrevoAPIEmailBackend"
+if EMAIL_RELAY_URL and EMAIL_RELAY_SECRET and _configured_email_backend in (
+    "",
+    "django.core.mail.backends.smtp.EmailBackend",
+    "apps.core.email_backend.BrevoAPIEmailBackend",
+):
+    EMAIL_BACKEND = "apps.core.email_backend.AppsScriptEmailBackend"
 else:
     EMAIL_BACKEND = _configured_email_backend
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
@@ -218,7 +223,7 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
     EMAIL_USE_TLS = False
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "AAU Campus Q&A <noreply@aau.edu.et>")
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
