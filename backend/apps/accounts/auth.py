@@ -1,5 +1,7 @@
 """Signed token authentication & OTP utilities (NFR-09, NFR-10)."""
+import logging
 import secrets
+import smtplib
 import time
 from datetime import timedelta
 
@@ -12,6 +14,16 @@ from django.utils import timezone
 from rest_framework import authentication, exceptions
 
 from .models import AccountStatus, AppUser, EmailOtp, OtpPurpose
+
+logger = logging.getLogger(__name__)
+
+
+class EmailDeliveryError(exceptions.APIException):
+    """Returned as clean JSON 503 when upstream email delivery fails or times out."""
+
+    status_code = 503
+    default_detail = "Unable to send the verification email right now. Please try again shortly."
+    default_code = "email_unavailable"
 
 TOKEN_SALT = "campus-qa-auth-v1"
 AUTH_COOKIE_NAME = "campus_qa_session"
@@ -133,13 +145,17 @@ def create_and_send_otp(user: AppUser, purpose: str) -> EmailOtp:
         f"If you did not request this, please ignore this email.\n"
         f"— AAU Campus Q&A Forum (School of Information Science)"
     )
-    send_mail(
-        subject=subject,
-        message=message,
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@aau.edu.et"),
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@aau.edu.et"),
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except (smtplib.SMTPException, OSError, TimeoutError, RuntimeError) as exc:
+        logger.error("Failed to send OTP email (%s) to %s: %s", purpose, user.email, exc)
+        raise EmailDeliveryError() from exc
     return otp
 
 

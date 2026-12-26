@@ -203,8 +203,13 @@ REST_FRAMEWORK = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB (CSV imports & course resources)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
-# Email (console backend by default in dev; configure SMTP env vars for real @aau.edu.et OTP delivery)
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+# Email (console in dev; Brevo HTTPS API on cloud hosts that block SMTP ports; SMTP fallback for local dev)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+_configured_email_backend = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend").strip()
+if BREVO_API_KEY and _configured_email_backend in ("", "django.core.mail.backends.smtp.EmailBackend"):
+    EMAIL_BACKEND = "apps.core.email_backend.BrevoAPIEmailBackend"
+else:
+    EMAIL_BACKEND = _configured_email_backend
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("1", "true", "yes")

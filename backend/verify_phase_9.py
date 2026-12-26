@@ -230,6 +230,73 @@ def main():
         finally:
             temp_res.delete()
 
+    # Brevo HTTPS email backend & clean JSON 503 rollback when email delivery fails
+    import json
+    from unittest.mock import patch
+    from django.core.mail import EmailMessage
+    from apps.core.email_backend import BrevoAPIEmailBackend, build_brevo_payload
+    from apps.core.models import Department as CoreDept
+
+    msg = EmailMessage(
+        subject="OTP Check",
+        body="Your code is 123456",
+        from_email="AAU Q&A <sender@example.com>",
+        to=["student@aau.edu.et"],
+    )
+    payload = build_brevo_payload(msg)
+    check(
+        "Brevo payload parses sender, recipient & textContent",
+        payload["sender"] == {"name": "AAU Q&A", "email": "sender@example.com"}
+        and payload["to"] == [{"email": "student@aau.edu.et"}]
+        and payload["textContent"] == "Your code is 123456",
+        str(payload),
+    )
+
+    class _FakeResp:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return b'{"messageId":"ok"}'
+
+    with patch("django.conf.settings.BREVO_API_KEY", "xkeysib-test"), patch(
+        "urllib.request.urlopen", return_value=_FakeResp()
+    ) as mock_open:
+        sent_count = BrevoAPIEmailBackend(fail_silently=False).send_messages([msg])
+        req_arg = mock_open.call_args.args[0]
+        check(
+            "BrevoAPIEmailBackend POSTs over HTTPS with api-key header",
+            sent_count == 1
+            and req_arg.full_url == "https://api.brevo.com/v3/smtp/email"
+            and req_arg.get_header("Api-key") == "xkeysib-test",
+            f"sent={sent_count} url={req_arg.full_url}",
+        )
+
+    fail_email = "p9-mail-fail@aau.edu.et"
+    AppUser.objects.filter(email=fail_email).delete()
+    dept_for_reg = CoreDept.objects.first()
+    if dept_for_reg:
+        with patch("apps.accounts.auth.send_mail", side_effect=TimeoutError("SMTP blocked")):
+            r_fail = client.post(
+                "/api/v1/auth/register/",
+                data=json.dumps({
+                    "full_name": "Mail Fail Check",
+                    "email": fail_email,
+                    "role": "STUDENT",
+                    "department_id": dept_for_reg.department_id,
+                    "year_level": "2ND",
+                    "password": "abcdef",
+                    "confirm_password": "abcdef",
+                }),
+                content_type="application/json",
+            )
+        check(
+            "Register returns clean JSON 503 (not HTML 500) on email failure",
+            r_fail.status_code == 503
+            and "application/json" in r_fail.get("Content-Type", "")
+            and not AppUser.objects.filter(email=fail_email).exists(),
+            f"status={r_fail.status_code} ct={r_fail.get('Content-Type')}",
+        )
+
     print(f"\nPhase 9 verification: {PASSED} passed, {FAILED} failed.")
     sys.exit(0 if FAILED == 0 else 1)
 

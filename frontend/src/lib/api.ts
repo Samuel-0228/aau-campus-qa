@@ -39,12 +39,21 @@ export async function apiRequest<T = unknown>(
   });
 
   const text = await res.text();
+  const contentType = res.headers.get("content-type") || "";
   let json: unknown = {};
   if (text) {
     try {
       json = JSON.parse(text);
     } catch {
-      json = { detail: text };
+      const looksLikeHtml =
+        contentType.includes("text/html") || text.trimStart().startsWith("<");
+      json = {
+        detail: looksLikeHtml
+          ? res.status >= 500
+            ? "The server encountered an error. Please try again in a moment."
+            : `Request failed (${res.status}). Please try again.`
+          : text,
+      };
     }
   }
 
