@@ -932,6 +932,211 @@ pre {
   background-color: var(--color-canvas-parchment);
 }
 
+.auth-shell {
+  min-block-size: calc(100dvh - var(--header-height));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(32px, 6vw, 64px) 16px;
+  background-color: var(--color-canvas-parchment);
+}
+
+.auth-card {
+  inline-size: min(100%, 428px);
+  background-color: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  padding: clamp(28px, 5vw, 40px) clamp(22px, 4.5vw, 34px);
+}
+
+.auth-card-wide {
+  inline-size: min(100%, 468px);
+}
+
+.auth-header {
+  text-align: center;
+  margin-block-end: 24px;
+}
+
+.auth-mark {
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline: auto;
+  margin-block-end: 14px;
+  border-radius: 12px;
+  background-color: var(--color-surface-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.35px;
+  color: var(--color-ink);
+  margin: 0 0 6px;
+}
+
+.auth-subtitle {
+  color: var(--color-ink-muted-48);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: -0.18px;
+  margin: 0;
+}
+
+.auth-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block-end: 20px;
+}
+
+.auth-step-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-canvas-parchment);
+  color: var(--color-ink-muted-48);
+}
+
+.auth-step-pill.is-active {
+  background-color: #e8f1fc;
+  color: var(--color-primary);
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-inline-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.auth-inline-link:hover {
+  text-decoration: underline;
+}
+
+.auth-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-input-wrap .text-input {
+  padding-inline-end: 64px;
+}
+
+.auth-pw-toggle {
+  position: absolute;
+  inset-inline-end: 8px;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  color: var(--color-ink-muted-48);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-pw-toggle:hover {
+  color: var(--color-ink);
+  background-color: var(--color-canvas-parchment);
+}
+
+.auth-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-canvas-parchment);
+  border: 1px solid var(--color-hairline-soft);
+}
+
+.auth-segment-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  min-block-size: 36px;
+  padding: 6px 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink-muted-80);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-segment-btn.is-active {
+  background-color: var(--color-canvas);
+  border-color: var(--color-hairline);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.auth-submit {
+  inline-size: 100%;
+  min-block-size: 46px;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 600;
+  margin-block-start: 6px;
+}
+
+.auth-footer {
+  margin-block-start: 20px;
+  padding-block-start: 18px;
+  border-top: 1px solid var(--color-divider-solid);
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-ink-muted-48);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-card .text-input,
+.auth-card .select-input {
+  min-block-size: 42px;
+  font-size: 15px;
+  padding: 9px 13px;
+  letter-spacing: -0.15px;
+}
+
+.auth-card .field-group {
+  margin-block-end: 14px;
+  gap: 5px;
+}
+
+.auth-card .field-label {
+  font-size: 13px;
+}
+
+.auth-card .field-hint {
+  font-size: 12.5px;
+}
+
 .form-card {
   inline-size: min(100%, 540px);
   margin-inline: auto;

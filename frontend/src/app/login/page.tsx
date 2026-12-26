@@ -31,14 +31,15 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
     try {
       const res = await apiRequest<{ user: AppUser }>("/auth/login/", {
         method: "POST",
-        body: JSON.stringify({ email, password, remember_me: rememberMe }),
+        body: JSON.stringify({ email: cleanEmail, password, remember_me: rememberMe }),
       });
       setSession(res.user);
-      router.push(res.user.role === "SYSTEM_ADMIN" ? "/admin/users" : "/");
+      router.push(res.user.role === "SYSTEM_ADMIN" ? "/admin/users" : "/questions");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in.");
     } finally {
@@ -50,11 +51,13 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const cleanEmail = email.trim().toLowerCase();
+    setEmail(cleanEmail);
     setBusy(true);
     try {
       const res = await apiRequest<{ message: string }>("/auth/forgot-password/", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: cleanEmail }),
       });
       setNotice(res.message);
       setMode("reset");
@@ -69,12 +72,13 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
     try {
       const res = await apiRequest<{ message: string }>("/auth/reset-password/", {
         method: "POST",
         body: JSON.stringify({
-          email,
+          email: cleanEmail,
           otp_code: otpCode,
           new_password: newPassword,
           confirm_password: confirmPassword,
@@ -96,212 +100,268 @@ export default function LoginPage() {
   return (
     <>
       <SiteHeader />
-      <main className="page-shell">
-        <div className="container">
-          <div className="form-card">
-            <h1 className="page-title">
+      <main className="auth-shell">
+        <div className="auth-card">
+          <div className="auth-header">
+            <div className="auth-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 64 64">
+                <path
+                  d="M14 50L32 10L50 50"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path d="M21 38H43" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" />
+              </svg>
+            </div>
+            <h1 className="auth-title">
               {mode === "login"
                 ? isAm
-                  ? "ወደ መለያዎ ይግቡ"
+                  ? "ይግቡ"
                   : "Sign in"
                 : mode === "forgot"
                 ? isAm
                   ? "የይለፍ ቃል ዳግም ያስጀምሩ"
-                  : "Reset your password"
+                  : "Reset password"
                 : isAm
                 ? "አዲስ የይለፍ ቃል ያስገቡ"
-                : "Enter reset code"}
+                : "Set new password"}
             </h1>
-            <p className="page-subtitle">
+            <p className="auth-subtitle">
               {mode === "login"
                 ? isAm
-                  ? "የAAU ኢሜይልዎን እና የይለፍ ቃልዎን ይጠቀሙ።"
-                  : "Use your verified @aau.edu.et email address."
+                  ? "AAU የካምፓስ ጥያቄና መልስ"
+                  : "AAU Campus Q&A"
+                : mode === "forgot"
+                ? isAm
+                  ? "ባለ 6 አሃዝ ኮድ ወደ @aau.edu.et ኢሜይልዎ እንልካለን።"
+                  : "Enter your @aau.edu.et email to receive a 6-digit code."
                 : isAm
-                ? "ባለ 6 አሃዝ የዳግም ማስጀመሪያ ኮድ ወደ ኢሜይልዎ እንልካለን።"
-                : "We'll send a 6-digit reset code to your @aau.edu.et inbox."}
+                ? `ወደ ${email || "ኢሜይልዎ"} የተላከውን ኮድ ያስገቡ።`
+                : `Enter the code sent to ${email || "your inbox"}.`}
             </p>
+          </div>
 
-            {error && (
-              <div className="alert alert-error" role="alert">
-                {error}
+          {error && (
+            <div className="alert alert-error" role="alert">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="alert alert-success" role="status">
+              {notice}
+            </div>
+          )}
+
+          {mode === "login" && (
+            <form onSubmit={handleLogin}>
+              <div className="field-group">
+                <label className="field-label" htmlFor="login-email">
+                  {isAm ? "ኢሜይል" : "Email"}
+                </label>
+                <input
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  placeholder="name@aau.edu.et"
+                  required
+                  className="text-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </div>
-            )}
-            {notice && (
-              <div className="alert alert-success" role="status">
-                {notice}
-              </div>
-            )}
 
-            {mode === "login" && (
-              <form onSubmit={handleLogin}>
-                <div className="field-group">
-                  <label className="field-label" htmlFor="login-email">
-                    {isAm ? "የAAU ኢሜይል" : "AAU Email"}
-                  </label>
-                  <input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    className="text-input"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
+              <div className="field-group">
+                <div className="auth-label-row">
                   <label className="field-label" htmlFor="login-password">
                     {isAm ? "የይለፍ ቃል" : "Password"}
                   </label>
-                  <div className="password-row">
-                    <input
-                      id="login-password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      required
-                      className="text-input"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="toggle-password-btn"
-                      aria-pressed={showPassword}
-                      onClick={() => setShowPassword((v) => !v)}
-                    >
-                      {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
-                    </button>
-                  </div>
-                </div>
-
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                  />
-                  <span>{isAm ? "አስታውሰኝ (14 ቀናት)" : "Remember me (14 days)"}</span>
-                </label>
-
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={busy}>
-                    {busy ? (isAm ? "በመግባት ላይ…" : "Signing in…") : isAm ? "ግባ" : "Sign in"}
-                  </button>
                   <button
                     type="button"
-                    className="btn btn-link"
+                    className="auth-inline-link"
                     onClick={() => {
                       setError(null);
                       setNotice(null);
                       setMode("forgot");
                     }}
                   >
-                    {isAm ? "የይለፍ ቃል ረሱ?" : "Forgot password?"}
+                    {isAm ? "ረሱት?" : "Forgot password?"}
                   </button>
                 </div>
-
-                <hr className="divider-line" />
-                <p className="field-hint">
-                  {isAm ? "መለያ የለዎትም? " : "New here? "}
-                  <Link href="/register" className="text-link-coral">
-                    {isAm ? "አዲስ መለያ ይፍጠሩ" : "Create an @aau.edu.et account"}
-                  </Link>
-                </p>
-              </form>
-            )}
-
-            {mode === "forgot" && (
-              <form onSubmit={handleForgot}>
-                <div className="field-group">
-                  <label className="field-label" htmlFor="forgot-email">
-                    {isAm ? "የAAU ኢሜይል" : "AAU Email"}
-                  </label>
+                <div className="auth-input-wrap">
                   <input
-                    id="forgot-email"
-                    type="email"
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
                     required
                     className="text-input"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                   />
-                </div>
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={busy}>
-                    {busy ? (isAm ? "በመላክ ላይ…" : "Sending…") : isAm ? "ኮድ ላክ" : "Send reset code"}
+                  <button
+                    type="button"
+                    className="auth-pw-toggle"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((v) => !v)}
+                  >
+                    {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
                   </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setMode("login")}>
-                    {isAm ? "ተመለስ" : "Back to sign in"}
-                  </button>
                 </div>
-              </form>
-            )}
+              </div>
 
-            {mode === "reset" && (
-              <form onSubmit={handleReset}>
-                <div className="field-group">
-                  <label className="field-label" htmlFor="reset-otp">
-                    {isAm ? "ባለ 6 አሃዝ ኮድ" : "6-digit reset code"}
-                  </label>
-                  <input
-                    id="reset-otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    required
-                    className="text-input otp-input"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  />
-                </div>
-                <div className="field-group">
-                  <label className="field-label" htmlFor="new-password">
-                    {isAm ? "አዲስ የይለፍ ቃል" : "New password"}
-                  </label>
+              <label className="checkbox-row" style={{ fontSize: 14, minBlockSize: 30, marginBlockEnd: 10 }}>
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                <span>{isAm ? "አስታውሰኝ (14 ቀናት)" : "Keep me signed in for 14 days"}</span>
+              </label>
+
+              <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+                {busy ? (isAm ? "በመግባት ላይ…" : "Signing in…") : isAm ? "ግባ" : "Sign in"}
+              </button>
+
+              <div className="auth-footer">
+                <span>
+                  {isAm ? "አዲስ ነዎት? " : "First time here? "}
+                  <Link href="/register" className="auth-inline-link" style={{ fontWeight: 600 }}>
+                    {isAm ? "በAAU ኢሜይል ይቀላቀሉ" : "Sign up with your AAU email"}
+                  </Link>
+                </span>
+              </div>
+            </form>
+          )}
+
+          {mode === "forgot" && (
+            <form onSubmit={handleForgot}>
+              <div className="field-group">
+                <label className="field-label" htmlFor="forgot-email">
+                  {isAm ? "የAAU ኢሜይል" : "AAU Email"}
+                </label>
+                <input
+                  id="forgot-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  placeholder="name@aau.edu.et"
+                  required
+                  className="text-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+                {busy ? (isAm ? "በመላክ ላይ…" : "Sending code…") : isAm ? "ኮድ ላክ" : "Send reset code"}
+              </button>
+              <div className="auth-footer">
+                <button
+                  type="button"
+                  className="auth-inline-link"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode("login");
+                  }}
+                >
+                  ← {isAm ? "ወደ መግቢያ ተመለስ" : "Back to sign in"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mode === "reset" && (
+            <form onSubmit={handleReset}>
+              <div className="field-group">
+                <label className="field-label" htmlFor="reset-otp">
+                  {isAm ? "ባለ 6 አሃዝ ኮድ" : "6-digit code"}
+                </label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  enterKeyHint="next"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  className="text-input otp-input"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label" htmlFor="new-password">
+                  {isAm ? "አዲስ የይለፍ ቃል" : "New password"}
+                </label>
+                <div className="auth-input-wrap">
                   <input
                     id="new-password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
+                    enterKeyHint="next"
                     minLength={8}
                     required
                     className="text-input"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
-                </div>
-                <div className="field-group">
-                  <label className="field-label" htmlFor="confirm-new-password">
-                    {isAm ? "አዲስ የይለፍ ቃል ያረጋግጡ" : "Confirm new password"}
-                  </label>
-                  <input
-                    id="confirm-new-password"
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={8}
-                    required
-                    className="text-input"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                  />
-                </div>
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={busy}>
-                    {busy ? (isAm ? "በማስቀመጥ ላይ…" : "Updating…") : isAm ? "የይለፍ ቃል ቀይር" : "Update password"}
-                  </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setMode("login")}>
-                    {isAm ? "ሰርዝ" : "Cancel"}
+                  <button
+                    type="button"
+                    className="auth-pw-toggle"
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((v) => !v)}
+                  >
+                    {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
                   </button>
                 </div>
-              </form>
-            )}
-          </div>
+              </div>
+              <div className="field-group">
+                <label className="field-label" htmlFor="confirm-new-password">
+                  {isAm ? "አዲስ የይለፍ ቃል ያረጋግጡ" : "Confirm new password"}
+                </label>
+                <input
+                  id="confirm-new-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  enterKeyHint="done"
+                  minLength={8}
+                  required
+                  className="text-input"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+                {busy ? (isAm ? "በማስቀመጥ ላይ…" : "Updating…") : isAm ? "የይለፍ ቃል ቀይር" : "Update password"}
+              </button>
+              <div className="auth-footer">
+                <button
+                  type="button"
+                  className="auth-inline-link"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode("login");
+                  }}
+                >
+                  ← {isAm ? "ወደ መግቢያ ተመለስ" : "Back to sign in"}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </main>
     </>
