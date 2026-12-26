@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: campus_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d campus_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-test-secret-key-not-for-production-use-123456
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DB_NAME: campus_qa
+      DB_USER: postgres
+      DB_PASSWORD: ci_postgres_password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DJANGO_TIME_ZONE: Africa/Addis_Ababa
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Load PostgreSQL schema and seed data
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          PGPASSWORD=ci_postgres_password psql -h 127.0.0.1 -U postgres -d campus_qa -f sql/001_schema.sql
+          PGPASSWORD=ci_postgres_password psql -h 127.0.0.1 -U postgres -d campus_qa -f sql/002_seed.sql
+      - name: Seed admin, pilot FAQs, and Phase 8 data
+        working-directory: backend
+        run: |
+          python manage.py seed_admin
+          python manage.py seed_pilot_faqs
+          python manage.py seed_phase8
+      - name: Run full backend test suite (Phases 1-9)
+        run: python backend/run_all_tests.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build

@@ -1,0 +1,238 @@
+"""Phase 9 verification: hardening, security headers, DB invariants & live latency benchmarks."""
+import os
+import statistics
+import sys
+import time
+from pathlib import Path
+
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+
+from django.conf import settings
+from django.db import connection
+from django.db.models import Sum
+from django.test.utils import setup_test_environment
+from rest_framework.test import APIClient
+
+setup_test_environment()
+
+from apps.accounts.auth import issue_auth_token
+from apps.accounts.models import AppUser, UserRole
+from apps.qa.models import Question
+from apps.reputation.models import ReputationLog
+
+PASSED = 0
+FAILED = 0
+
+
+def check(name: str, condition: bool, detail: str = ""):
+    global PASSED, FAILED
+    if condition:
+        PASSED += 1
+        print(f"  [PASS] {name}")
+    else:
+        FAILED += 1
+        print(f"  [FAIL] {name} — {detail}")
+
+
+def bench(client: APIClient, label: str, url: str, runs: int = 15, p95_limit_ms: float = 500.0):
+    # Warm-up request
+    r_warm = client.get(url)
+    if r_warm.status_code != 200:
+        check(f"Benchmark {label} returns 200", False, f"got {r_warm.status_code}")
+        return
+    samples = []
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        r = client.get(url)
+        samples.append((time.perf_counter() - t0) * 1000.0)
+        assert r.status_code == 200
+    samples.sort()
+    p50 = round(statistics.median(samples), 2)
+    p95 = round(samples[int(len(samples) * 0.95) - 1], 2)
+    print(f"    {label:<38} p50={p50:6.2f} ms | p95={p95:6.2f} ms (limit {p95_limit_ms:.0f} ms)")
+    check(f"Latency {label} p95 < {p95_limit_ms:.0f} ms", p95 < p95_limit_ms, f"p95={p95} ms")
+
+
+def main():
+    client = APIClient()
+    admin = AppUser.objects.filter(role=UserRole.SYSTEM_ADMIN).first()
+    admin_client = APIClient()
+    if admin:
+        admin_client.credentials(HTTP_AUTHORIZATION=f"Bearer {issue_auth_token(admin)}")
+
+    print("\n=== 1. Security Headers & Hardening Config ===")
+    r = client.get("/api/v1/health/")
+    check("X-Content-Type-Options: nosniff", r.headers.get("X-Content-Type-Options", "").lower() == "nosniff", str(dict(r.headers)))
+    check("X-Frame-Options: DENY", r.headers.get("X-Frame-Options", "").upper() == "DENY", str(dict(r.headers)))
+    check("Referrer-Policy header present", bool(r.headers.get("Referrer-Policy")), str(dict(r.headers)))
+    check("SESSION_COOKIE_HTTPONLY is True", settings.SESSION_COOKIE_HTTPONLY is True)
+    check("Argon2PasswordHasher is first hasher", "Argon2" in settings.PASSWORD_HASHERS[0])
+
+    # Unauthenticated private endpoints must deny access
+    for path in (
+        "/api/v1/auth/me/",
+        "/api/v1/notifications/",
+        "/api/v1/moderation/flags/",
+        "/api/v1/admin/analytics/",
+        "/api/v1/admin/faqs/template/",
+    ):
+        rc = client.get(path)
+        check(f"Unauthenticated {path} denied ({rc.status_code})", rc.status_code in (401, 403))
+
+    print("\n=== 2. Schema, Index & Pilot Data Integrity ===")
+    with connection.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';")
+        tbl_count = int(cur.fetchone()[0])
+        check("Exact 27 base tables exist in public schema", tbl_count == 27, f"got {tbl_count}")
+
+        cur.execute("SELECT indexname FROM pg_indexes WHERE schemaname='public';")
+        indexes = {row[0] for row in cur.fetchall()}
+        required_idx = {
+            "idx_one_accepted_answer", "idx_question_embedding", "idx_question_fts",
+            "idx_question_trgm", "idx_question_filter", "idx_answer_rank",
+            "idx_vote_answer", "idx_verification_answer", "idx_verification_due",
+            "idx_rep_daily", "idx_flag_status", "idx_notif_user", "idx_reminder_due",
+        }
+        missing_idx = required_idx - indexes
+        check("All 13 SAD indexes exist", not missing_idx, f"missing {missing_idx}")
+
+    check("Pilot FAQ corpus >= 100 questions", Question.objects.count() >= 100, f"got {Question.objects.count()}")
+    check("Backup scripts exist (ps1/restore/sh)", all((Path(__file__).resolve().parent.parent / "scripts" / fn).exists() for fn in ("backup_db.ps1", "restore_db.ps1", "backup_db.sh")))
+
+    mismatches = 0
+    for u in AppUser.objects.all():
+        log_sum = int(ReputationLog.objects.filter(user=u).aggregate(s=Sum("points_change"))["s"] or 0)
+        if u.reputation_points != log_sum:
+            mismatches += 1
+    check("Global reputation_points == SUM(reputation_log)", mismatches == 0, f"{mismatches} mismatches")
+
+    # Bilingual search sanity on seeded pilot FAQs
+    r_en = client.get("/api/v1/search/?q=registration")
+    r_am = client.get("/api/v1/search/?q=ምዝገባ")
+    check("English search returns seeded FAQs", r_en.status_code == 200 and r_en.data["count"] >= 5, str(r_en.data.get("count")))
+    check("Amharic search returns seeded FAQs", r_am.status_code == 200 and r_am.data["count"] >= 1, str(r_am.data.get("count")))
+
+    print("\n=== 3. Performance Benchmarks (15 runs each, live PostgreSQL 19) ===")
+    bench(client, "GET /api/v1/health/", "/api/v1/health/", p95_limit_ms=100)
+    bench(client, "GET /api/v1/questions/", "/api/v1/questions/", p95_limit_ms=250)
+    bench(client, "GET /api/v1/search/?q=registration", "/api/v1/search/?q=registration", p95_limit_ms=300)
+    bench(client, "GET /api/v1/search/?q=ምዝገባ", "/api/v1/search/?q=ምዝገባ", p95_limit_ms=300)
+    bench(client, "GET /api/v1/search/similar/", "/api/v1/search/similar/?title=how+to+register+for+semester+courses", p95_limit_ms=200)
+    bench(client, "GET /api/v1/planner/", "/api/v1/planner/?curriculum_version=2026", p95_limit_ms=200)
+    if admin:
+        bench(admin_client, "GET /api/v1/admin/analytics/", "/api/v1/admin/analytics/", p95_limit_ms=1000)
+
+    print("\n=== 4. P0/P1 Hardening & Audit Regression Checks ===")
+    # SMTP & production config knobs wired
+    for attr in ("EMAIL_HOST", "EMAIL_PORT", "EMAIL_USE_TLS", "DEFAULT_FROM_EMAIL", "CSRF_TRUSTED_ORIGINS", "SECURE_HSTS_SECONDS"):
+        check(f"settings.{attr} configured", hasattr(settings, attr))
+
+    # Logout revokes Bearer token immediately
+    if admin:
+        temp_tok = issue_auth_token(admin)
+        tc = APIClient()
+        tc.credentials(HTTP_AUTHORIZATION=f"Bearer {temp_tok}")
+        check("Fresh token accepted before logout", tc.get("/api/v1/auth/me/").status_code == 200)
+        check("Logout returns 200", tc.post("/api/v1/auth/logout/").status_code == 200)
+        r_after = tc.get("/api/v1/auth/me/")
+        check("Revoked token rejected after logout", r_after.status_code in (401, 403), f"got {r_after.status_code}")
+
+    # FRM-01 full_name validation strictly rejects digits, underscore, and dot
+    from apps.accounts.serializers import is_valid_full_name
+    check("full_name accepts English + Ethiopic + hyphen/apostrophe/slash",
+          is_valid_full_name("Abebe Kebede") and is_valid_full_name("አበበ ከበደ") and is_valid_full_name("O'Brien-Smith / Jr"))
+    check("full_name rejects digits, underscore, dot",
+          not is_valid_full_name("Abebe123") and not is_valid_full_name("Abebe_K") and not is_valid_full_name("Dr. Dawit"))
+
+    # FR-15 Amharic 4th-order laryngal unification
+    from apps.search.normalizer import normalize_text
+    check("Amharic ሀ/ሃ/ሓ/ኃ unified",
+          normalize_text("ሀሳብ") == normalize_text("ሃሳብ") == normalize_text("ሓሳብ") == normalize_text("ኃሳብ"))
+    check("Amharic አ/ኣ/ዐ/ዓ unified",
+          normalize_text("አበበ") == normalize_text("ኣበበ") == normalize_text("ዐበበ") == normalize_text("ዓበበ"))
+
+    # NFR-11 Diagram media endpoint rejects traversal & /media/resources/ is no longer exposed
+    check("Diagram endpoint blocks invalid/traversal filename (404)",
+          client.get("/api/v1/media/diagrams/..secret.pdf").status_code == 404)
+    check("Raw /media/resources/ endpoint not exposed (404)",
+          client.get("/media/resources/nonexistent.pdf").status_code == 404)
+
+    # NFR-16 / DEPT_ADMIN audit log scoping check (unit check via analytics payload)
+    from apps.accounts.models import Department
+    from apps.admin_tools.analytics import get_analytics_payload
+    from apps.core.models import AuditLog
+    temp_dept = Department.objects.create(department_code="T9TMP", department_name="Temp Audit Dept", is_active=True)
+    temp_da = AppUser.objects.create(
+        full_name="Temp Dept Admin",
+        email="p9-da-temp@aau.edu.et",
+        password_hash="!",
+        role=UserRole.DEPT_ADMIN,
+        account_status="ACTIVE",
+        is_email_verified=True,
+        department=temp_dept,
+    )
+    try:
+        payload_da = get_analytics_payload(user=temp_da)
+        check("DEPT_ADMIN sees zero foreign-dept audit logs",
+              payload_da["system_health"]["audit_log_total"] == 0 and len(payload_da["recent_audit"]) == 0,
+              str(payload_da["system_health"]["audit_log_total"]))
+    finally:
+        temp_da.delete()
+        temp_dept.delete()
+
+    # RPT-01 revision_count annotation returns real count (not hardcoded 0) & no N+1 crash
+    from apps.qa.models import Answer, PostRevision
+    from apps.qa.serializers import QuestionDetailSerializer
+    sample_ans = Answer.objects.select_related("question", "user").first()
+    if sample_ans and admin:
+        rev = PostRevision.objects.create(
+            answer=sample_ans, body_markdown=sample_ans.body_markdown, edit_summary="p9 check", edited_by=admin
+        )
+        try:
+            q_data = QuestionDetailSerializer(sample_ans.question).data
+            matched = [a for a in q_data["answers"] if a["answer_id"] == sample_ans.answer_id]
+            check("QuestionDetailSerializer populates revision_count >= 1",
+                  bool(matched) and matched[0]["revision_count"] >= 1, str(matched[0]["revision_count"] if matched else "missing"))
+        finally:
+            rev.delete()
+
+    # P0 Fail-fast SECRET_KEY when DEBUG=False
+    import subprocess
+    env_prod = os.environ.copy()
+    env_prod["DJANGO_DEBUG"] = "False"
+    env_prod["DJANGO_SECRET_KEY"] = "short"
+    proc = subprocess.run(
+        [sys.executable, "-c", "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings'); import django; django.setup()"],
+        env=env_prod, capture_output=True, text=True,
+    )
+    check("DEBUG=False rejects weak DJANGO_SECRET_KEY on startup", proc.returncode != 0 and "DJANGO_SECRET_KEY" in proc.stderr, proc.stderr[:120])
+
+    # Protected resource download denies anonymous access to PENDING resource
+    from apps.campus_extras.models import CourseResource, ResourceType, ReviewStatus
+    from apps.core.models import Course
+    sample_course = Course.objects.first()
+    if sample_course and admin:
+        temp_res = CourseResource.objects.create(
+            course=sample_course,
+            resource_type=ResourceType.NOTE,
+            title="Temp Pending Check",
+            file_url="/media/resources/00000000000000000000000000000000.pdf",
+            version_no=1,
+            verification_status=ReviewStatus.PENDING,
+            uploaded_by=admin,
+        )
+        try:
+            r_dl = client.get(f"/api/v1/resources/{temp_res.resource_id}/download/")
+            check("Anonymous download of PENDING resource denied (401/403)", r_dl.status_code in (401, 403), f"got {r_dl.status_code}")
+        finally:
+            temp_res.delete()
+
+    print(f"\nPhase 9 verification: {PASSED} passed, {FAILED} failed.")
+    sys.exit(0 if FAILED == 0 else 1)
+
+
+if __name__ == "__main__":
+    main()

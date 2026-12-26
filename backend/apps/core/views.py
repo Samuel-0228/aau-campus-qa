@@ -1,0 +1,79 @@
+from django.db import connection
+from django.utils import timezone
+from rest_framework import generics, status
+from rest_framework.decorators import api_view, throttle_classes
+from rest_framework.response import Response
+
+from .models import Course, Department, Tag
+from .serializers import CourseSerializer, DepartmentSerializer, TagSerializer
+
+
+@api_view(["GET"])
+@throttle_classes([])
+def health_check(request):
+    """Return API status, server time (Africa/Addis_Ababa), and PostgreSQL extension readiness."""
+    db_status = "unavailable"
+    extensions = []
+    error_detail = None
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1;")
+            cursor.execute(
+                """
+                SELECT extname
+                FROM pg_extension
+                WHERE extname IN ('vector', 'pg_trgm', 'pgcrypto')
+                ORDER BY extname;
+                """
+            )
+            extensions = [row[0] for row in cursor.fetchall()]
+        db_status = "connected"
+    except Exception as exc:
+        error_detail = str(exc)
+
+    payload = {
+        "status": "ok" if db_status == "connected" else "degraded",
+        "service": "aau-campus-qa-api",
+        "timezone": str(timezone.get_current_timezone()),
+        "server_time": timezone.localtime().isoformat(),
+        "database": {
+            "status": db_status,
+            "extensions": extensions,
+        },
+    }
+    if error_detail:
+        payload["database"]["error"] = error_detail
+
+    http_status = status.HTTP_200_OK if db_status == "connected" else status.HTTP_503_SERVICE_UNAVAILABLE
+    return Response(payload, status=http_status)
+
+
+class DepartmentListView(generics.ListAPIView):
+    """List active AAU departments (pilot: School of Information Science)."""
+
+    queryset = Department.objects.filter(is_active=True)
+    serializer_class = DepartmentSerializer
+    pagination_class = None
+
+
+class CourseListView(generics.ListAPIView):
+    """List courses, optionally filtered by ?department=IS."""
+
+    serializer_class = CourseSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Course.objects.select_related("department").all()
+        dept_code = self.request.query_params.get("department")
+        if dept_code:
+            qs = qs.filter(department__department_code__iexact=dept_code.strip())
+        return qs
+
+
+class TagListView(generics.ListAPIView):
+    """List procedure and academic topic tags."""
+
+    queryset = Tag.objects.all()
+    serializer_class = TagSerializer
+    pagination_class = None

@@ -1,0 +1,28 @@
+# Python / Django
+.venv/
+__pycache__/
+*.py[cod]
+backend/.env
+backend/media/
+backend/staticfiles/
+
+# Next.js / Node
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+frontend/out/
+
+# Environment files (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Database backups (NFR-14)
+*.sql.gz
+*.dump
+backups/
+
+# OS / logs
+*.log
+.DS_Store
+Thumbs.db
