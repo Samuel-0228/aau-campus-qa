@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { PasswordToggleIcon } from "@/components/PasswordToggleIcon";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -201,19 +202,17 @@ export default function RegisterPage() {
                 ? "ማረጋገጫ ተጠናቅቋል"
                 : "You're verified"}
             </h1>
-            <p className="auth-subtitle">
-              {step === "register"
-                ? isAm
-                  ? "AAU የሰጠዎትን @aau.edu.et ኢሜይል በመጠቀም ያረጋግጡ።"
-                  : "Verify using the @aau.edu.et email AAU gave you."
-                : step === "otp"
-                ? isAm
-                  ? `ወደ ${email || "የAAU ኢሜይልዎ"} የተላከውን ባለ 6 አሃዝ ኮድ ያስገቡ።`
-                  : `Enter the 6-digit code sent to ${email || "your @aau.edu.et inbox"}.`
-                : isAm
-                ? "ኢሜይልዎ በተሳካ ሁኔታ ተረጋግጧል።"
-                : "Your @aau.edu.et email is confirmed."}
-            </p>
+            {step !== "register" && (
+              <p className="auth-subtitle">
+                {step === "otp"
+                  ? isAm
+                    ? `ወደ ${email || "የAAU ኢሜይልዎ"} የተላከውን ባለ 6 አሃዝ ኮድ ያስገቡ።`
+                    : `Enter the 6-digit code sent to ${email || "your @aau.edu.et inbox"}.`
+                  : isAm
+                  ? "ኢሜይልዎ በተሳካ ሁኔታ ተረጋግጧል።"
+                  : "Your @aau.edu.et email is confirmed."}
+              </p>
+            )}
           </div>
 
           {error && (
@@ -294,13 +293,7 @@ export default function RegisterPage() {
                   className="text-input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  aria-describedby="email-hint"
                 />
-                <span id="email-hint" className="field-hint">
-                  {isAm
-                    ? "የማረጋገጫ ኮዱ ወደ @aau.edu.et ኢሜይልዎ ብቻ ይላካል።"
-                    : "Verification codes are sent exclusively to @aau.edu.et addresses."}
-                </span>
               </div>
 
               <div className={role === "STUDENT" ? "inline-grid-2" : undefined}>
@@ -376,7 +369,7 @@ export default function RegisterPage() {
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
+                    <PasswordToggleIcon visible={showPassword} />
                   </button>
                 </div>
                 <span id="pw-hint" className="field-hint">

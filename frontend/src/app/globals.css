@@ -1041,20 +1041,22 @@ pre {
 }
 
 .auth-input-wrap .text-input {
-  padding-inline-end: 64px;
+  padding-inline-end: 44px;
 }
 
 .auth-pw-toggle {
   position: absolute;
-  inset-inline-end: 8px;
+  inset-inline-end: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
   background: none;
   border: none;
-  padding: 6px 8px;
+  padding: 0;
   border-radius: var(--radius-xs);
   color: var(--color-ink-muted-48);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
 }
 

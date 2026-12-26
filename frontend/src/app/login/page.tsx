@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PasswordToggleIcon } from "@/components/PasswordToggleIcon";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { type AppUser, useAuth } from "@/lib/auth";
@@ -214,7 +215,7 @@ export default function LoginPage() {
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
+                    <PasswordToggleIcon visible={showPassword} />
                   </button>
                 </div>
               </div>
@@ -321,10 +322,11 @@ export default function LoginPage() {
                   <button
                     type="button"
                     className="auth-pw-toggle"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword ? (isAm ? "ደብቅ" : "Hide") : isAm ? "አሳይ" : "Show"}
+                    <PasswordToggleIcon visible={showPassword} />
                   </button>
                 </div>
               </div>
