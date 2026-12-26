@@ -90,6 +90,7 @@ if DATABASE_URL:
     _db_options: dict[str, str] = {}
     if "sslmode" in _q and _q["sslmode"]:
         _db_options["sslmode"] = _q["sslmode"][0]
+    _db_options["connect_timeout"] = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
     # Note: Supabase Transaction Pooler (port 6543) rejects startup `options`;
     # use Session Pooler (port 5432) or direct connection for full timezone option support.
     if _db.port != 6543:
@@ -234,6 +235,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = os.getenv("DJANGO_COOKIE_SECURE", "False" if DEBUG else "True").lower() in ("1", "true", "yes")
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 SECURE_SSL_REDIRECT = os.getenv("DJANGO_SECURE_SSL_REDIRECT", "False").lower() in ("1", "true", "yes")
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/?$"]
 SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS", "0" if DEBUG else "31536000"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = os.getenv("DJANGO_HSTS_PRELOAD", "False").lower() in ("1", "true", "yes")

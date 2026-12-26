@@ -1,3 +1,5 @@
+import logging
+
 from django.db import connection
 from django.utils import timezone
 from rest_framework import generics, status
@@ -6,6 +8,8 @@ from rest_framework.response import Response
 
 from .models import Course, Department, Tag
 from .serializers import CourseSerializer, DepartmentSerializer, TagSerializer
+
+logger = logging.getLogger(__name__)
 
 
 @api_view(["GET"])
@@ -31,6 +35,7 @@ def health_check(request):
         db_status = "connected"
     except Exception as exc:
         error_detail = str(exc)
+        logger.error("Health check DB error: %s", error_detail)
 
     payload = {
         "status": "ok" if db_status == "connected" else "degraded",
