@@ -140,7 +140,7 @@ export default function ExperiencesPage() {
                 {isAm ? "የተማሪዎች ልምድ ማከማቻ" : "Senior Experience Memory Bank"}
               </h1>
               <p className="field-hint">
-                FR-25 · FR-26 — {isAm ? "የኮርስ ጥናት፣ የላብ እና የፈተና ልምዶች።" : "Real tips from students who already completed each course."}
+                {isAm ? "የኮርስ ጥናት፣ የላብ እና የፈተና ልምዶች።" : "Real tips from students who already completed each course."}
               </p>
             </div>
             {user && (

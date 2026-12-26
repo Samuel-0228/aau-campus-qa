@@ -65,7 +65,7 @@ export default function AdminUsersPage() {
       <main className="page-shell">
         <div className="container">
           <div className="wide-card">
-            <span className="badge-pill badge-pill-accent">FRM-10 · SYSTEM ADMIN</span>
+            <span className="badge-pill badge-pill-accent">{isAm ? "ማጽደቂያዎች" : "USER APPROVALS"}</span>
             <h1 className="page-title" style={{ marginBlockStart: 12 }}>
               {isAm ? "የመለያ ማጽደቂያዎችና የሚና ምደባ" : "Account Approvals & Roles"}
             </h1>

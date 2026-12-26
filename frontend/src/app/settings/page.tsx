@@ -134,7 +134,7 @@ export default function SettingsPage() {
       <main className="page-shell">
         <div className="container">
           <div className="form-card">
-            <span className="badge-pill badge-pill-accent">FR-03 · FRM-09</span>
+            <span className="badge-pill badge-pill-accent">{isAm ? "ቅንብሮች" : "PREFERENCES"}</span>
             <h1 className="page-title" style={{ marginBlockStart: 12 }}>
               {isAm ? "መለያ እና የማሳወቂያ ምርጫዎች" : "Preferences & Alerts"}
             </h1>

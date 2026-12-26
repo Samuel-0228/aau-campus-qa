@@ -137,7 +137,7 @@ export default function AdminAnalyticsPage() {
         <div className="container">
           <div className="wide-card" style={{ inlineSize: "min(100%, 1080px)" }}>
             <div className="meta-row" style={{ justifyContent: "space-between", marginBlockEnd: 12 }}>
-              <span className="badge-pill">RPT-05 · ANALYTICS &amp; HEALTH</span>
+              <span className="badge-pill">{isAm ? "ትንታኔና ጤና" : "ANALYTICS & HEALTH"}</span>
               <div className="table-actions">
                 <Link href="/admin/import" className="btn btn-secondary btn-sm">
                   {isAm ? "FAQ አስገባ" : "Bulk Import"}

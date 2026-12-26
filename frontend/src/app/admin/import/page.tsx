@@ -84,7 +84,7 @@ export default function AdminImportPage() {
         <div className="container">
           <div className="wide-card">
             <div className="meta-row" style={{ justifyContent: "space-between", marginBlockEnd: 12 }}>
-              <span className="badge-pill">FRM-08 · ADMIN TOOLS</span>
+              <span className="badge-pill">{isAm ? "የFAQ ማስገቢያ" : "BULK FAQ IMPORT"}</span>
               <div className="table-actions">
                 <Link href="/admin/analytics" className="btn btn-secondary btn-sm">
                   {isAm ? "ትንታኔ" : "Analytics"}

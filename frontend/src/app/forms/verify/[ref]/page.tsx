@@ -97,7 +97,7 @@ export default function FormVerifyPage() {
 
           {!authLoading && !user ? (
             <div className="alert alert-info" style={{ marginBlockStart: 16 }}>
-              <strong>Sign in required (NFR-12):</strong> Knowing a reference UUID alone does not grant access to student form data. Please{" "}
+              <strong>Sign in required:</strong> Knowing a reference ID alone does not grant access to student form data. Please{" "}
               <Link href="/login" className="text-link-coral">sign in</Link> as the submission owner or authorized department staff.
             </div>
           ) : loading || authLoading ? (

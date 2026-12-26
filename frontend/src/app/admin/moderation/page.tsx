@@ -174,7 +174,7 @@ export default function ModerationPage() {
             </div>
             {isMod && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-                {isAm ? "CSV አውርድ" : "Export CSV (RPT-04)"}
+                {isAm ? "CSV አውርድ" : "Export CSV"}
               </button>
             )}
           </div>

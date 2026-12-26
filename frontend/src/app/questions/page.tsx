@@ -116,7 +116,7 @@ export default function QuestionsPage() {
         <div className="container">
           <div className="qa-toolbar">
             <div>
-              <span className="badge-pill badge-pill-accent">FR-10 · {totalCount} {isAm ? "ጥያቄዎች" : "questions"}</span>
+              <span className="badge-pill badge-pill-accent">{totalCount} {isAm ? "ጥያቄዎች" : "questions"}</span>
               <h1 className="page-title" style={{ marginBlockStart: 10 }}>
                 {isAm ? "የካምፓስ ጥያቄዎች" : "Campus Questions"}
               </h1>

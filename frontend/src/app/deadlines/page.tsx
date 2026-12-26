@@ -166,7 +166,7 @@ export default function DeadlinesPage() {
               <h1 className="page-title" style={{ marginBlockStart: 8 }}>
                 {isAm ? "የትምህርት ቀነ-ገደቦች" : "Academic Deadlines & Reminders"}
               </h1>
-              <p className="field-hint">FR-36 · FR-37 — Upcoming dates &amp; automated reminder scheduling.</p>
+              <p className="field-hint">Upcoming department &amp; course dates with optional reminders.</p>
             </div>
             <div className="table-actions">
               {isAdmin && (

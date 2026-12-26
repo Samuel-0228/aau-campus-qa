@@ -12,7 +12,7 @@ export default function CampusHubPage() {
   const modules = [
     {
       href: "/experiences",
-      badge: "FR-25 · FR-26",
+      badge: isAm ? "ምክሮች" : "Student Tips",
       title: isAm ? "የተማሪዎች ልምድ ማከማቻ" : "Experience Memory Bank",
       body: isAm
         ? "ከቀድሞ ተማሪዎች የፈተና፣ የላብ እና የፕሮጀክት ምክሮችን በኮርስ ይፈልጉና ያጋሩ።"
@@ -21,7 +21,7 @@ export default function CampusHubPage() {
     },
     {
       href: "/resources",
-      badge: "FR-33 · FR-35",
+      badge: isAm ? "መርጃዎች" : "Study Library",
       title: isAm ? "የኮርስ መርጃዎች እና ፈተናዎች" : "Course Resource Repository",
       body: isAm
         ? "ያለፉ ፈተናዎችን፣ የላብ ማኑዋሎችንና ሲላበሶችን በሰራተኞች ማረጋገጫ ያውርዱ ወይም ይስቀሉ።"
@@ -30,7 +30,7 @@ export default function CampusHubPage() {
     },
     {
       href: "/forms",
-      badge: "FR-30 · FR-32",
+      badge: isAm ? "ቅጾች" : "Campus Slips",
       title: isAm ? "መመሪያ ቅጾች እና ማረጋገጫ" : "Guided Forms & Verification",
       body: isAm
         ? "የአድ/ድሮፕ፣ ክሊራንስና ሜካፕ ቅጾችን አዘጋጅተው ልዩ የማረጋገጫ UUID ኮድ ያግኙ።"
@@ -39,7 +39,7 @@ export default function CampusHubPage() {
     },
     {
       href: "/deadlines",
-      badge: "FR-36 · FR-37",
+      badge: isAm ? "ቀናት" : "Key Dates",
       title: isAm ? "የትምህርት ቀነ-ገደቦች እና ማስታወሻ" : "Academic Deadlines & Reminders",
       body: isAm
         ? "የሚመጡ ቀነ-ገደቦችን ይመልከቱ እና የውስጥ መልዕክት ወይም ቴሌግራም ማስታወሻ ይምረጡ።"
@@ -48,7 +48,7 @@ export default function CampusHubPage() {
     },
     {
       href: "/planner",
-      badge: "FR-38",
+      badge: isAm ? "እቅድ" : "Course Map",
       title: isAm ? "ቅድመ-ሁኔታ እና ሴሚስተር እቅድ" : "Prerequisite Visualizer & Planner",
       body: isAm
         ? "የኮርስ ቅድመ-ሁኔታ ትስስሮችን በደረጃ ይመልከቱ፣ ያጠናቀቁትን ምልክት ያድርጉና ብቁነትዎን ያረጋግጡ።"
@@ -63,14 +63,14 @@ export default function CampusHubPage() {
       <main className="page-shell">
         <div className="container">
           <div style={{ maxInlineSize: 960, marginInline: "auto" }}>
-            <span className="badge-pill badge-pill-accent">PHASE 8 · CAMPUS MODULES</span>
+            <span className="badge-pill badge-pill-accent">{isAm ? "የካምፓስ መሳሪያዎች" : "CAMPUS TOOLS"}</span>
             <h1 className="page-title" style={{ marginBlockStart: 12 }}>
               {isAm ? "የካምፓስ መሳሪያዎች ማዕከል" : "Academic Hub"}
             </h1>
             <p className="page-subtitle">
               {isAm
-                ? "ለአዲስ አበባ ዩኒቨርሲቲ የኢንፎርሜሽን ሳይንስ ተማሪዎች እና ሰራተኞች የተዘጋጁ 5 ተጨማሪ ሞጁሎች።"
-                : "Five integrated academic workflow modules supporting the AAU School of Information Science pilot."}
+                ? "ለአዲስ አበባ ዩኒቨርሲቲ የኢንፎርሜሽን ሳይንስ ተማሪዎች እና ሰራተኞች የተዘጋጁ የትምህርት መሳሪያዎች።"
+                : "Academic tools and campus services for the AAU School of Information Science."}
             </p>
 
             <div className="inline-grid-2" style={{ gap: "1rem" }}>

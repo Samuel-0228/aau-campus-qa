@@ -99,8 +99,7 @@ export default function LoginPage() {
       <main className="page-shell">
         <div className="container">
           <div className="form-card">
-            <span className="badge-pill badge-pill-accent">FRM-02</span>
-            <h1 className="page-title" style={{ marginBlockStart: 12 }}>
+            <h1 className="page-title">
               {mode === "login"
                 ? isAm
                   ? "ወደ መለያዎ ይግቡ"

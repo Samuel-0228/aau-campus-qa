@@ -155,7 +155,7 @@ export default function ResourcesPage() {
                 {isAm ? "የኮርስ መርጃዎች እና ፈተናዎች" : "Course Resource & Past-Exam Repository"}
               </h1>
               <p className="field-hint">
-                FR-33 · FR-35 — PDF, DOCX, PNG, JPEG, WebP, or TXT (≤5 MB) with version numbers &amp; staff verification.
+                PDF, DOCX, PNG, JPEG, WebP, or TXT (≤5 MB) with version history &amp; staff verification.
               </p>
             </div>
             {user && (

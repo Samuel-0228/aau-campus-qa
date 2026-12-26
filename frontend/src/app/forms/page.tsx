@@ -108,7 +108,7 @@ export default function GuidedFormsPage() {
             {isAm ? "መመሪያ ቅጾች እና UUID ማረጋገጫ" : "Guided Forms & Reference Verification"}
           </h1>
           <p className="page-subtitle">
-            FR-30 · FR-32 — Prepare standardized campus slips, generate scannable opaque QR codes, and verify by reference ID (login required per NFR-12).
+            Prepare standardized campus slips, generate scannable QR codes, and verify by reference ID (sign in required for privacy).
           </p>
 
           <form

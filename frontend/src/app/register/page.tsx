@@ -49,6 +49,16 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[a-z0-9._%+\-]+@aau\.edu\.et$/.test(cleanEmail)) {
+      setError(
+        isAm
+          ? "እባክዎ ዩኒቨርሲቲው የሰጠዎትን ትክክለኛ @aau.edu.et ኢሜይል ያስገቡ።"
+          : "Please enter a valid university email address ending in @aau.edu.et."
+      );
+      return;
+    }
+    setEmail(cleanEmail);
     setBusy(true);
     try {
       const res = await apiRequest<{ message: string; requires_admin_approval: boolean }>(
@@ -56,8 +66,8 @@ export default function RegisterPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            full_name: fullName,
-            email,
+            full_name: fullName.trim(),
+            email: cleanEmail,
             role,
             department_id: Number(departmentId),
             year_level: role === "STUDENT" ? yearLevel : null,
@@ -118,12 +128,11 @@ export default function RegisterPage() {
       <main className="page-shell">
         <div className="container">
           <div className="form-card">
-            <span className="badge-pill badge-pill-accent">FRM-01</span>
-            <h1 className="page-title" style={{ marginBlockStart: 12 }}>
+            <h1 className="page-title">
               {step === "register"
                 ? isAm
-                  ? "የ@aau.edu.et መለያ ይፍጠሩ"
-                  : "Create your @aau.edu.et account"
+                  ? "በ@aau.edu.et ኢሜይልዎ ይመዝገቡ"
+                  : "Register with your AAU email"
                 : step === "otp"
                 ? isAm
                   ? "ኢሜይልዎን ያረጋግጡ"
@@ -135,8 +144,8 @@ export default function RegisterPage() {
             <p className="page-subtitle">
               {step === "register"
                 ? isAm
-                  ? "ለአዲስ አበባ ዩኒቨርሲቲ ማህበረሰብ ብቻ።"
-                  : "Restricted to verified Addis Ababa University community members."
+                  ? "አዲስ አበባ ዩኒቨርሲቲ የሰጠዎትን @aau.edu.et ኢሜይል ያስገቡ። ባለ 6 አሃዝ የማረጋገጫ ኮድ ወደዚያ ኢሜይል ብቻ ይላካል።"
+                  : "Use the official @aau.edu.et email already issued to you by Addis Ababa University. We'll send a 6-digit verification code only to that inbox."
                 : step === "otp"
                 ? isAm
                   ? `ወደ ${email} የተላከውን ባለ 6 አሃዝ ኮድ ያስገቡ (በ10 ደቂቃ ውስጥ ያበቃል)።`
@@ -190,14 +199,16 @@ export default function RegisterPage() {
                     autoCapitalize="none"
                     spellCheck={false}
                     required
-                    pattern="^[a-zA-Z0-9._%+\-]+@aau\.edu\.et$"
+                    placeholder="name@aau.edu.et"
                     className="text-input"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     aria-describedby="email-hint"
                   />
                   <span id="email-hint" className="field-hint">
-                    {isAm ? "በ@aau.edu.et መጨረስ አለበት።" : "Must end with @aau.edu.et"}
+                    {isAm
+                      ? "ዩኒቨርሲቲው የሰጠዎት @aau.edu.et ኢሜይል ብቻ ይፈቀዳል።"
+                      : "Only your existing @aau.edu.et university email is accepted. OTP codes are sent exclusively there."}
                   </span>
                 </div>
 
@@ -346,13 +357,24 @@ export default function RegisterPage() {
                     {busy
                       ? isAm
                         ? "በመላክ ላይ…"
-                        : "Creating account…"
+                        : "Sending code…"
                       : isAm
-                      ? "ተመዝገብ እና OTP ላክ"
-                      : "Create account & send OTP"}
+                      ? "የማረጋገጫ ኮድ ላክ"
+                      : "Send verification code"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setError(null);
+                      setNotice(null);
+                      setStep("otp");
+                    }}
+                  >
+                    {isAm ? "ኮድ አለኝ / አረጋግጥ" : "Already have a code?"}
                   </button>
                   <Link href="/login" className="text-link-coral">
-                    {isAm ? "ቀድሞውኑ መለያ አለዎት? ይግቡ" : "Already have an account? Sign in"}
+                    {isAm ? "ቀድሞውኑ መለያ አለዎት? ይግቡ" : "Already verified? Sign in"}
                   </Link>
                 </div>
               </form>
@@ -362,9 +384,26 @@ export default function RegisterPage() {
               <form onSubmit={handleVerifyOtp}>
                 <div className="alert alert-info">
                   {isAm
-                    ? "በልማት ሁኔታ ላይ ባለ 6 አሃዝ OTP ኮዱ በDjango ተርሚናል ላይ ይታያል።"
-                    : "In local dev mode, your 6-digit OTP code is printed in the Django server console."}
+                    ? "ባለ 6 አሃዝ የማረጋገጫ ኮዱን ለማግኘት የ@aau.edu.et ኢሜይልዎን (እና Spam/Junk ማህደሩን) ይፈትሹ።"
+                    : "Check your @aau.edu.et inbox (and Spam/Junk folder) for the 6-digit verification code. Codes expire after 10 minutes."}
                 </div>
+
+                {!email.trim() && (
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="otp_email">
+                      {isAm ? "የAAU ኢሜይል *" : "AAU Email *"}
+                    </label>
+                    <input
+                      id="otp_email"
+                      type="email"
+                      required
+                      placeholder="name@aau.edu.et"
+                      className="text-input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                )}
 
                 <div className="field-group">
                   <label className="field-label" htmlFor="otp_code">

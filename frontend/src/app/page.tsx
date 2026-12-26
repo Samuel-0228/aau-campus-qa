@@ -1,53 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { useAuth } from "@/lib/auth";
 import { dictionaries } from "@/lib/i18n";
 
-interface HealthPayload {
-  status: string;
-  timezone?: string;
-  server_time?: string;
-  database?: {
-    status: string;
-    extensions?: string[];
-  };
-}
-
 export default function HomePage() {
   const { locale, user } = useAuth();
   const isAm = locale === "am";
-  const [health, setHealth] = useState<HealthPayload | null>(null);
-  const [healthState, setHealthState] = useState<"loading" | "ok" | "error">("loading");
-
   const t = dictionaries[locale];
-
-  useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
-    let cancelled = false;
-
-    fetch(`${apiBase}/health/`)
-      .then(async (res) => {
-        const data = (await res.json()) as HealthPayload;
-        if (!cancelled) {
-          setHealth(data);
-          setHealthState(res.ok && data.status === "ok" ? "ok" : "error");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHealth(null);
-          setHealthState("error");
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const hubCards = [
     {
@@ -70,8 +32,8 @@ export default function HomePage() {
       href: "/forms",
       title: isAm ? "መመሪያ ቅጾች" : "Guided Forms & QR",
       body: isAm
-        ? "በUUID እና QR ኮድ የሚረጋገጡ ቅጾች።"
-        : "Standardized Add/Drop and Clearance slips with opaque QR verification.",
+        ? "በQR ኮድ የሚረጋገጡ ቅጾች።"
+        : "Standardized Add/Drop and Clearance slips with instant QR verification.",
       cta: isAm ? "ክፈት →" : "Prepare →",
     },
     {
@@ -79,7 +41,7 @@ export default function HomePage() {
       title: isAm ? "ቀነ-ገደቦች" : "Academic Deadlines",
       body: isAm
         ? "የውስጥ እና የቴሌግራም ማስታወሻዎች።"
-        : "Registration, Add/Drop, and exam dates with automatic reminder shifting.",
+        : "Registration, Add/Drop, and exam dates with in-app and Telegram reminders.",
       cta: isAm ? "ክፈት →" : "View dates →",
     },
     {
@@ -100,18 +62,48 @@ export default function HomePage() {
     },
   ];
 
+  const footerLinks = [
+    {
+      title: isAm ? "መድረክ" : "Forum",
+      items: [
+        { label: isAm ? "ጥያቄዎች" : "Questions", href: "/questions" },
+        { label: isAm ? "ጥያቄ ጠይቅ" : "Ask a question", href: "/questions/ask" },
+        { label: isAm ? "ማስታወቂያዎች" : "Official Notices", href: "/notices" },
+        { label: isAm ? "የልምድ ማከማቻ" : "Experience Bank", href: "/experiences" },
+      ],
+    },
+    {
+      title: isAm ? "ትምህርት" : "Academics",
+      items: [
+        { label: isAm ? "የኮርስ መርጃዎች" : "Course Resources", href: "/resources" },
+        { label: isAm ? "መመሪያ ቅጾች" : "Guided Forms", href: "/forms" },
+        { label: isAm ? "ቀነ-ገደቦች" : "Deadlines", href: "/deadlines" },
+        { label: isAm ? "ቅድመ-ሁኔታዎች" : "Prerequisites", href: "/planner" },
+      ],
+    },
+    {
+      title: isAm ? "መለያ" : "Account",
+      items: [
+        { label: isAm ? "በAAU ኢሜይል ይመዝገቡ" : "Sign up with AAU email", href: "/register" },
+        { label: isAm ? "ግባ" : "Sign in", href: "/login" },
+        { label: isAm ? "መገለጫ" : "Profile", href: "/profile" },
+        { label: isAm ? "ቅንብሮች" : "Settings & Telegram", href: "/settings" },
+      ],
+    },
+  ];
+
   return (
     <>
       <SiteHeader />
 
       <main>
-        {/* Tile 1: Light Pure White Hero */}
+        {/* Tile 1: Clean Pure White Hero */}
         <section className="tile tile-light">
           <div className="container">
             <p className="tile-eyebrow">{t.hero.eyebrow}</p>
             <h1 className="tile-hero-title">{t.hero.title}</h1>
             <p className="tile-lead">{t.hero.subtitle}</p>
-            <div className="tile-cta-row">
+            <div className="tile-cta-row" style={{ marginBlockEnd: 0 }}>
               <Link href="/questions" className="btn btn-primary">
                 {t.hero.primaryCta}
               </Link>
@@ -121,80 +113,17 @@ export default function HomePage() {
                     ? "ጥያቄ ጠይቅ"
                     : "Ask a question"
                   : isAm
-                  ? "መለያ ይፍጠሩ"
-                  : "Create @aau.edu.et account"}
+                  ? "በAAU ኢሜይል ይመዝገቡ"
+                  : "Sign up with AAU email"}
               </Link>
             </div>
-
-            {/* Single-shadow pedestal showcase */}
-            <aside id="status" className="showcase-frame" aria-label={t.systemCard.title}>
-              <div className="showcase-header">
-                <div>
-                  <h2 className="showcase-title">
-                    {isAm ? "የስርዓቱ ወቅታዊ ሁኔታ" : "Live Platform Status"}
-                  </h2>
-                  <p className="showcase-sub">
-                    Django REST Framework · PostgreSQL 19 (pgvector) · Next.js 15 PWA
-                  </p>
-                </div>
-                <span
-                  className={`status-dot ${
-                    healthState === "ok" ? "is-ok" : healthState === "error" ? "is-error" : ""
-                  }`}
-                >
-                  {healthState === "loading"
-                    ? t.systemCard.checking
-                    : healthState === "ok"
-                    ? t.systemCard.connected
-                    : t.systemCard.unavailable}
-                </span>
-              </div>
-
-              <pre className="code-panel">
-                <code>
-                  <span className="code-key">GET</span> /api/v1/health/{"\n"}
-                  {"{\n"}
-                  {"  "}
-                  <span className="code-key">&quot;status&quot;</span>:{" "}
-                  <span className="code-val">&quot;{health?.status ?? "offline"}&quot;</span>,{"\n"}
-                  {"  "}
-                  <span className="code-key">&quot;database&quot;</span>:{" "}
-                  <span className="code-val">
-                    &quot;{health?.database?.status ?? "disconnected"}&quot;
-                  </span>
-                  ,{"\n"}
-                  {"  "}
-                  <span className="code-key">&quot;extensions&quot;</span>:{" "}
-                  {JSON.stringify(
-                    health?.database?.extensions ?? ["vector", "pg_trgm", "pgcrypto"]
-                  )}
-                  {"\n}"}
-                </code>
-              </pre>
-
-              <div className="dark-meta-grid">
-                <div className="dark-meta-item">
-                  <span className="dark-meta-label">{t.systemCard.timezoneLabel}</span>
-                  <span className="dark-meta-value">
-                    {health?.timezone ?? "Africa/Addis_Ababa"}
-                  </span>
-                </div>
-                <div className="dark-meta-item">
-                  <span className="dark-meta-label">{t.systemCard.extensionsLabel}</span>
-                  <span className="dark-meta-value">
-                    {health?.database?.extensions?.length
-                      ? `${health.database.extensions.length} / 3`
-                      : "pgvector"}
-                  </span>
-                </div>
-                <div className="dark-meta-item">
-                  <span className="dark-meta-label">{t.systemCard.schemaLabel}</span>
-                  <span className="dark-meta-value">{t.systemCard.schemaValue}</span>
-                </div>
-              </div>
-
-              {healthState === "error" && <p className="dark-hint">{t.systemCard.hint}</p>}
-            </aside>
+            {!user && (
+              <p className="field-hint" style={{ marginBlockStart: 16 }}>
+                {isAm
+                  ? "ዩኒቨርሲቲው የሰጠዎትን @aau.edu.et ኢሜይል በመጠቀም በ6 አሃዝ ኮድ ያረጋግጡ።"
+                  : "Already have your university @aau.edu.et email? We'll verify it with a 6-digit code sent directly to your inbox."}
+              </p>
+            )}
           </div>
         </section>
 
@@ -226,7 +155,7 @@ export default function HomePage() {
                 {isAm ? "በአማርኛ እና እንግሊዝኛ ፈልግ" : "Search bilingual FAQs"}
               </Link>
               <Link href="/questions/ask" className="btn btn-secondary">
-                {isAm ? "ጥያቄ ጠይቅ" : "Check duplicates"}
+                {isAm ? "ጥያቄ ጠይቅ" : "Ask a question"}
               </Link>
             </div>
           </div>
@@ -252,7 +181,7 @@ export default function HomePage() {
         {/* Tile 5: Pure White Utility Card Grid */}
         <section className="tile tile-light">
           <div className="container-wide">
-            <p className="tile-eyebrow">ACADEMIC HUB</p>
+            <p className="tile-eyebrow">{isAm ? "የካምፓስ ማዕከል" : "ACADEMIC HUB"}</p>
             <h2 className="tile-title" style={{ marginBlockEnd: 32 }}>
               {isAm ? "ሁሉም የካምፓስ መሳሪያዎች" : "Everything for the semester."}
             </h2>
@@ -275,7 +204,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* Footer — Parchment #f5f5f7, dense 2.41 link leading */}
+      {/* Footer — Parchment #f5f5f7 */}
       <footer className="site-footer">
         <div className="container">
           <div className="footer-grid">
@@ -283,12 +212,16 @@ export default function HomePage() {
               <div className="footer-brand">{t.brand}</div>
               <p className="footer-desc">{t.footer.description}</p>
             </div>
-            {t.footer.cols.map((col) => (
+            {footerLinks.map((col) => (
               <div key={col.title}>
                 <h3 className="footer-col-title">{col.title}</h3>
                 <ul className="footer-list">
-                  {col.links.map((label) => (
-                    <li key={label}>{label}</li>
+                  {col.items.map((item) => (
+                    <li key={item.href}>
+                      <Link href={item.href} style={{ color: "inherit", textDecoration: "none" }}>
+                        {item.label}
+                      </Link>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -296,8 +229,8 @@ export default function HomePage() {
           </div>
           <div className="footer-bottom">
             {isAm
-              ? "አዲስ አበባ ዩኒቨርሲቲ · የኢንፎርሜሽን ሳይንስ ትምህርት ቤት · Apple Design Trial"
-              : "Addis Ababa University · School of Information Science · All 9 phases implemented"}
+              ? "አዲስ አበባ ዩኒቨርሲቲ · የኢንፎርሜሽን ሳይንስ ትምህርት ቤት"
+              : "Addis Ababa University · School of Information Science"}
           </div>
         </div>
       </footer>

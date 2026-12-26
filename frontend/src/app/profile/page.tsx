@@ -58,7 +58,7 @@ export default function ProfilePage() {
       <main className="page-shell">
         <div className="container">
           <div className="wide-card">
-            <span className="badge-pill badge-pill-accent">RPT-03 · REPUTATION</span>
+            <span className="badge-pill badge-pill-accent">{isAm ? "ዝና" : "REPUTATION"}</span>
             <h1 className="page-title" style={{ marginBlockStart: 12 }}>
               {isAm ? "ዝና እና የአስተዋጽኦ ማጠቃለያ" : "Reputation & Contributions"}
             </h1>
@@ -125,7 +125,7 @@ export default function ProfilePage() {
 
                 {summary.uncounted_votes_cast > 0 && (
                   <div className="alert alert-info">
-                    {summary.uncounted_votes_cast} vote(s) you cast were saved while your account was under 48 hours old and do not affect ranking or reputation (FR-11).
+                    {summary.uncounted_votes_cast} vote(s) you cast were saved while your account was under 48 hours old and do not affect ranking or reputation.
                   </div>
                 )}
 

@@ -118,7 +118,7 @@ export default function PlannerPage() {
               {isAm ? "የቅድመ-ሁኔታ መመልከቻ እና ሴሚስተር እቅድ" : "Prerequisite Visualizer & Semester Planner"}
             </h1>
             <p className="page-subtitle">
-              FR-38 — Mark completed and planned courses to verify prerequisite eligibility across curriculum tiers.
+              Mark completed and planned courses to check prerequisite eligibility and drop impacts.
             </p>
 
             {error && <div className="alert alert-error">{error}</div>}

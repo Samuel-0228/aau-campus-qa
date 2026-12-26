@@ -217,7 +217,7 @@ export default function NoticesPage() {
           {canPublish && showForm && (
             <form className="thread-section" onSubmit={handlePublish} style={{ marginBlockEnd: "1.5rem" }}>
               <h2 className="feature-card-title" style={{ marginBlockStart: 0 }}>
-                {isAm ? "አዲስ ይፋዊ ማስታወቂያ አትም" : "Publish Official Notice (FRM-06)"}
+                {isAm ? "አዲስ ይፋዊ ማስታወቂያ አትም" : "Publish Official Notice"}
               </h2>
               <div className="inline-grid-2">
                 <div className="field-group">

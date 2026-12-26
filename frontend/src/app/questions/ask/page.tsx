@@ -128,8 +128,7 @@ export default function AskQuestionPage() {
       <main className="page-shell">
         <div className="container">
           <div className="wide-card" style={{ maxInlineSize: 760 }}>
-            <span className="badge-pill badge-pill-accent">FRM-03</span>
-            <h1 className="page-title" style={{ marginBlockStart: 12 }}>
+            <h1 className="page-title">
               {isAm ? "ጥያቄ ይጠይቁ" : "Ask a question"}
             </h1>
             <p className="page-subtitle">
@@ -208,7 +207,7 @@ export default function AskQuestionPage() {
                     </ul>
                     {similarMode && (
                       <div className="field-hint" style={{ marginBlockStart: 6 }}>
-                        Mode: {similarMode === "hybrid_semantic" ? "Semantic (pgvector)" : "Bilingual keyword + fuzzy"}
+                        {similarMode === "hybrid_semantic" ? "Smart match" : "Matched by keywords"}
                       </div>
                     )}
                   </div>
