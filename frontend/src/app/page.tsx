@@ -117,13 +117,6 @@ export default function HomePage() {
                   : "Sign up with AAU email"}
               </Link>
             </div>
-            {!user && (
-              <p className="field-hint" style={{ marginBlockStart: 16 }}>
-                {isAm
-                  ? "ዩኒቨርሲቲው የሰጠዎትን @aau.edu.et ኢሜይል በመጠቀም በ6 አሃዝ ኮድ ያረጋግጡ።"
-                  : "Already have your university @aau.edu.et email? We'll verify it with a 6-digit code sent directly to your inbox."}
-              </p>
-            )}
           </div>
         </section>
 

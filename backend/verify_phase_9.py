@@ -286,7 +286,7 @@ def main():
     AppUser.objects.filter(email=fail_email).delete()
     dept_for_reg = CoreDept.objects.first()
     if dept_for_reg:
-        with patch("apps.accounts.auth.send_mail", side_effect=TimeoutError("SMTP blocked")):
+        with patch("apps.accounts.auth.EmailMultiAlternatives.send", side_effect=TimeoutError("SMTP blocked")):
             r_fail = client.post(
                 "/api/v1/auth/register/",
                 data=json.dumps({
@@ -307,6 +307,36 @@ def main():
             and not AppUser.objects.filter(email=fail_email).exists(),
             f"status={r_fail.status_code} ct={r_fail.get('Content-Type')}",
         )
+
+        from django.core import mail
+        from apps.accounts.auth import create_and_send_otp
+        from apps.accounts.models import OtpPurpose
+        mail.outbox.clear()
+        temp_otp_user = AppUser.objects.create(
+            full_name="<b>Test</b> User",
+            email="p9-otp-html@aau.edu.et",
+            password_hash="!",
+            role=UserRole.STUDENT,
+            account_status="PENDING",
+            year_level="2ND",
+            is_email_verified=False,
+            department_id=dept_for_reg.department_id,
+        )
+        try:
+            create_and_send_otp(temp_otp_user, OtpPurpose.REGISTRATION)
+            sent_msg = mail.outbox[0] if mail.outbox else None
+            html_alt = sent_msg.alternatives[0][0] if (sent_msg and sent_msg.alternatives) else ""
+            check(
+                "OTP email includes escaped HTML card with user-select:all and code in subject",
+                bool(sent_msg)
+                and "is your AAU Campus Q&A verification code" in sent_msg.subject
+                and "user-select:all" in html_alt
+                and "&lt;b&gt;Test&lt;/b&gt;" in html_alt
+                and "<b>Test</b>" not in html_alt,
+                sent_msg.subject if sent_msg else "no email",
+            )
+        finally:
+            temp_otp_user.delete()
 
     print(f"\nPhase 9 verification: {PASSED} passed, {FAILED} failed.")
     sys.exit(0 if FAILED == 0 else 1)

@@ -1,4 +1,5 @@
 """Signed token authentication & OTP utilities (NFR-09, NFR-10)."""
+import html
 import logging
 import secrets
 import smtplib
@@ -9,7 +10,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core import signing
 from django.core.cache import cache
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 from rest_framework import authentication, exceptions
 
@@ -133,26 +134,59 @@ def create_and_send_otp(user: AppUser, purpose: str) -> EmailOtp:
         attempts=0,
     )
 
+    is_reg = purpose == OtpPurpose.REGISTRATION
     subject = (
-        "AAU Campus Q&A — Verify your email"
-        if purpose == OtpPurpose.REGISTRATION
-        else "AAU Campus Q&A — Password reset code"
+        f"{code} is your AAU Campus Q&A verification code"
+        if is_reg
+        else f"{code} is your AAU Campus Q&A password reset code"
     )
-    message = (
+    heading = "Verify your email" if is_reg else "Reset your password"
+    lead = (
+        "Use this code to finish signing up for AAU Campus Q&A."
+        if is_reg
+        else "Use this code to reset your AAU Campus Q&A password."
+    )
+    text_body = (
         f"Hello {user.full_name},\n\n"
-        f"Your 6-digit verification code is: {code}\n"
-        f"This code expires in {OTP_EXPIRY_MINUTES} minutes.\n\n"
-        f"If you did not request this, please ignore this email.\n"
-        f"— AAU Campus Q&A Forum (School of Information Science)"
+        f"{lead}\n\n"
+        f"{code}\n\n"
+        f"This code expires in {OTP_EXPIRY_MINUTES} minutes.\n"
+        f"If you did not request this, you can safely ignore this email.\n\n"
+        f"— AAU Campus Q&A"
     )
+    safe_name = html.escape(user.full_name)
+    html_body = (
+        "<!doctype html><html><body style=\"margin:0;padding:32px 16px;background:#f5f5f7;"
+        "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+        "color:#1d1d1f;\">"
+        "<div style=\"max-width:460px;margin:0 auto;background:#ffffff;border-radius:16px;"
+        "border:1px solid #e5e5ea;padding:32px 28px;\">"
+        "<p style=\"margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:0.06em;"
+        "text-transform:uppercase;color:#6e6e73;\">AAU Campus Q&amp;A</p>"
+        f"<h1 style=\"margin:0 0 12px;font-size:22px;font-weight:600;letter-spacing:-0.02em;\">{heading}</h1>"
+        f"<p style=\"margin:0 0 24px;font-size:15px;line-height:1.5;color:#424245;\">"
+        f"Hi {safe_name}, {lead}</p>"
+        "<div style=\"background:#f5f5f7;border:1px solid #e5e5ea;border-radius:12px;"
+        "padding:18px 16px;text-align:center;margin:0 0 20px;\">"
+        "<span style=\"font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;"
+        "font-size:32px;font-weight:700;letter-spacing:8px;color:#1d1d1f;"
+        f"-webkit-user-select:all;user-select:all;\">{code}</span>"
+        "</div>"
+        f"<p style=\"margin:0 0 6px;font-size:13px;color:#6e6e73;\">"
+        f"Expires in {OTP_EXPIRY_MINUTES} minutes. Click or tap the code to select and copy.</p>"
+        "<p style=\"margin:0;font-size:13px;color:#86868b;\">"
+        "If you didn't request this, you can safely ignore this email.</p>"
+        "</div></body></html>"
+    )
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@aau.edu.et"),
+        to=[user.email],
+    )
+    msg.attach_alternative(html_body, "text/html")
     try:
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@aau.edu.et"),
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        msg.send(fail_silently=False)
     except (smtplib.SMTPException, OSError, TimeoutError, RuntimeError) as exc:
         logger.error("Failed to send OTP email (%s) to %s: %s", purpose, user.email, exc)
         raise EmailDeliveryError() from exc
