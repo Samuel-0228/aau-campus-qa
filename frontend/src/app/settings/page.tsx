@@ -323,10 +323,14 @@ export default function SettingsPage() {
                 </h2>
                 {telegramChatId ? (
                   <div>
-                    <div className="alert alert-info">
-                      {isAm
-                        ? `ተገናኝቷል: ${telegramChatId}`
-                        : `Linked Telegram chat ID: ${telegramChatId}`}
+                    <div className="alert alert-success" role="status">
+                      {telegramBotUsername
+                        ? isAm
+                          ? `ከ @${telegramBotUsername} ጋር ተገናኝቷል።`
+                          : `Connected to @${telegramBotUsername}`
+                        : isAm
+                        ? "ቴሌግራም ተገናኝቷል።"
+                        : "Telegram connected"}
                     </div>
                     <button
                       type="button"
