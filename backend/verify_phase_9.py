@@ -485,6 +485,21 @@ def main():
                     call_command("retry_telegram_deliveries")
                 d_retry.refresh_from_db()
                 check("retry_telegram_deliveries recovers FAILED delivery", d_retry.status == DeliveryStatus.SENT, d_retry.status)
+
+                # Auto-registration command posts to Telegram setWebhook with secret_token
+                with patch("django.conf.settings.TELEGRAM_BOT_TOKEN", "bot-token-test"), patch.dict(
+                    os.environ, {"RENDER_EXTERNAL_URL": "https://aau-campus-qa-api.onrender.com"}
+                ), patch("urllib.request.urlopen", return_value=_FakeResp(b'{"ok":true,"result":true}')) as mock_wh:
+                    call_command("register_telegram_webhook")
+                    wh_req = mock_wh.call_args.args[0]
+                    wh_body = json.loads(wh_req.data.decode("utf-8"))
+                    check(
+                        "register_telegram_webhook configures Render HTTPS URL & secret",
+                        wh_req.full_url.endswith("/setWebhook")
+                        and wh_body["url"] == "https://aau-campus-qa-api.onrender.com/api/v1/auth/telegram/webhook/"
+                        and wh_body["secret_token"] == "wh-secret-test",
+                        str(wh_body.get("url")),
+                    )
         finally:
             if tg_q:
                 Answer.objects.filter(question=tg_q).delete()
