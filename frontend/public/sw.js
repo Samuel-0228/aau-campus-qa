@@ -1,6 +1,6 @@
 // Minimal offline-first Service Worker for AAU Campus Q&A PWA (NFR-03)
 // Caches only static shell assets; NEVER caches private API responses.
-const CACHE_NAME = "aau-campus-qa-shell-v1";
+const CACHE_NAME = "aau-campus-qa-shell-v3";
 const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -28,8 +28,15 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Skip cross-origin API calls and dynamic /api/ requests completely
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  // Skip localhost/dev, cross-origin API calls, and dynamic /api/ requests completely
+  if (
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1" ||
+    url.port === "3000" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/")
+  )
+    return;
 
   if (req.mode === "navigate") {
     event.respondWith(
