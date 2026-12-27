@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { PasswordToggleIcon } from "@/components/PasswordToggleIcon";
-import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -168,10 +168,7 @@ export default function RegisterPage() {
   ];
 
   return (
-    <>
-      <SiteHeader />
-      <main className="auth-shell">
-        <div className="auth-card auth-card-wide">
+    <AuthSplitLayout wide>
           <div className="auth-header">
             <div className="auth-mark" aria-hidden="true">
               {step === "done" ? (
@@ -559,8 +556,6 @@ export default function RegisterPage() {
               </Link>
             </div>
           )}
-        </div>
-      </main>
-    </>
+    </AuthSplitLayout>
   );
 }
