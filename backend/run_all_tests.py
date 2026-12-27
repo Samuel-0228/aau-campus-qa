@@ -24,6 +24,7 @@ def main():
     test_env["EMAIL_RELAY_URL"] = ""
     test_env["EMAIL_RELAY_SECRET"] = ""
     test_env["TELEGRAM_BOT_TOKEN"] = ""
+    test_env["TELEGRAM_WEBHOOK_SECRET"] = ""
     test_env["REDIS_URL"] = ""
 
     print("=================================================================")

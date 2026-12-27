@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, apiRequest } from "@/lib/api";
@@ -38,10 +38,23 @@ export default function SettingsPage() {
   const [telegramChatId, setTelegramChatId] = useState<string | null>(null);
   const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(null);
   const [telegramInput, setTelegramInput] = useState("");
+  const [connectUrl, setConnectUrl] = useState<string | null>(null);
+  const [waitingTelegram, setWaitingTelegram] = useState(false);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const stopPolling = () => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    setWaitingTelegram(false);
+  };
+
+  useEffect(() => () => stopPolling(), []);
 
   useEffect(() => {
     apiRequest<Department[]>("/departments/").then(setDepartments).catch(() => {});
@@ -113,13 +126,58 @@ export default function SettingsPage() {
     }
   };
 
+  const handleConnectTelegram = async () => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    stopPolling();
+    try {
+      const res = await apiRequest<{ url: string }>("/auth/preferences/telegram/connect/", {
+        method: "POST",
+      });
+      setConnectUrl(res.url);
+      setWaitingTelegram(true);
+      window.open(res.url, "_blank", "noopener,noreferrer");
+
+      let attempts = 0;
+      pollTimerRef.current = setInterval(async () => {
+        attempts += 1;
+        if (attempts > 40) {
+          stopPolling();
+          return;
+        }
+        try {
+          const prefs = await apiRequest<PrefsPayload>("/auth/preferences/");
+          if (prefs.telegram_chat_id) {
+            setTelegramChatId(prefs.telegram_chat_id);
+            setConnectUrl(null);
+            stopPolling();
+            setNotice(
+              isAm
+                ? "ቴሌግራም በተሳካ ሁኔታ ተገናኝቷል።"
+                : "Telegram connected! You'll now receive alerts when your questions are answered."
+            );
+          }
+        } catch {
+          // Ignore transient polling errors
+        }
+      }, 3000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not start Telegram connection.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleUnlinkTelegram = async () => {
     setError(null);
     setNotice(null);
     setBusy(true);
+    stopPolling();
     try {
       await apiRequest("/auth/preferences/telegram/", { method: "DELETE" });
       setTelegramChatId(null);
+      setConnectUrl(null);
       setNotice(isAm ? "የቴሌግራም መለያ ተለያይቷል።" : "Telegram account unlinked.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not unlink Telegram.");
@@ -280,48 +338,75 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleLinkTelegram}>
-                    <div className="field-group">
-                      <label className="field-label" htmlFor="tg-chat-id">
-                        {isAm ? "የቴሌግራም Chat ID" : "Telegram Chat ID"}
-                      </label>
-                      <input
-                        id="tg-chat-id"
-                        type="text"
-                        required
-                        minLength={4}
-                        maxLength={50}
-                        className="text-input"
-                        placeholder="e.g. 123456789"
-                        value={telegramInput}
-                        onChange={(e) => setTelegramInput(e.target.value)}
-                      />
-                      <span className="field-hint">
-                        {telegramBotUsername
-                          ? isAm
-                            ? "መጀመሪያ ቦቱን በTelegram ይክፈቱና Chat IDዎን ያግኙ።"
-                            : "Open the bot in Telegram to get your Chat ID, then paste it above."
-                          : isAm
-                          ? "የTelegram ቦት ቶከን ከተዋቀረ ቀጥተኛ ማሳወቂያዎች ወደ ቴሌግራምዎ ይላካሉ።"
-                          : "Live Telegram push alerts are delivered whenever TELEGRAM_BOT_TOKEN is configured on the server."}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                      {telegramBotUsername && (
-                        <a
-                          href={`https://t.me/${telegramBotUsername}`}
-                          target="_blank"
-                          rel="noreferrer"
+                  <div>
+                    <p className="field-hint" style={{ marginBlockStart: 0, marginBlockEnd: 12 }}>
+                      {isAm
+                        ? "ጥያቄዎ ሲመለስ ወይም ማስታወቂያ ሲወጣ በቴሌግራም ማሳወቂያ ለማግኘት አንድ ጊዜ ያገናኙ።"
+                        : "Get notified directly on Telegram when someone answers your question, accepts or verifies your answer, or posts an official notice."}
+                    </p>
+
+                    {telegramBotUsername && (
+                      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginBlockEnd: 12 }}>
+                        <button
+                          type="button"
                           className="btn btn-primary"
+                          disabled={busy}
+                          onClick={handleConnectTelegram}
                         >
-                          {isAm ? "ቴሌግራም ቦት ክፈት" : "Connect Telegram"}
+                          {isAm ? "ቴሌግራም አገናኝ" : "Connect Telegram"}
+                        </button>
+                        {waitingTelegram && (
+                          <span className="field-hint" role="status">
+                            {isAm
+                              ? "በቴሌግራም Start እስኪጫኑ በመጠበቅ ላይ…"
+                              : "Waiting for you to tap Start in Telegram…"}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {connectUrl && (
+                      <p className="field-hint" style={{ marginBlockEnd: 14 }}>
+                        <a
+                          href={connectUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-link-coral"
+                        >
+                          {isAm
+                            ? "ቴሌግራም ካልተከፈተ እዚህ ይጫኑ →"
+                            : "Tap here if Telegram didn't open →"}
                         </a>
-                      )}
-                      <button type="submit" className="btn btn-secondary" disabled={busy}>
-                        {isAm ? "ቴሌግራም አገናኝ" : "Link Telegram"}
-                      </button>
-                    </div>
-                  </form>
+                      </p>
+                    )}
+
+                    <details style={{ marginBlockStart: 8 }}>
+                      <summary className="field-hint" style={{ cursor: "pointer" }}>
+                        {isAm ? "ወይም Chat ID በእጅ ያስገቡ" : "Or link with Chat ID manually"}
+                      </summary>
+                      <form onSubmit={handleLinkTelegram} style={{ marginBlockStart: 12 }}>
+                        <div className="field-group">
+                          <label className="field-label" htmlFor="tg-chat-id">
+                            {isAm ? "የቴሌግራም Chat ID" : "Telegram Chat ID"}
+                          </label>
+                          <input
+                            id="tg-chat-id"
+                            type="text"
+                            required
+                            minLength={4}
+                            maxLength={50}
+                            className="text-input"
+                            placeholder="e.g. 123456789"
+                            value={telegramInput}
+                            onChange={(e) => setTelegramInput(e.target.value)}
+                          />
+                        </div>
+                        <button type="submit" className="btn btn-secondary" disabled={busy}>
+                          {isAm ? "Chat ID አስቀምጥ" : "Save Chat ID"}
+                        </button>
+                      </form>
+                    </details>
+                  </div>
                 )}
               </>
             )}

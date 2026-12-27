@@ -1,4 +1,7 @@
 """Authentication, OTP verification, RBAC approvals, and User Preferences API views."""
+import hmac
+import secrets
+
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
@@ -398,6 +401,103 @@ class TelegramLinkView(APIView):
         pref.telegram_linked_at = None
         pref.save(update_fields=["telegram_chat_id", "telegram_linked_at"])
         return Response({"message": "Telegram account unlinked."})
+
+
+class TelegramConnectView(APIView):
+    """Issue a one-time 10-minute deep link (t.me/<bot>?start=<code>) for automatic linking."""
+
+    authentication_classes = [SignedTokenAuthentication]
+    permission_classes = [IsActiveAppUser]
+
+    def post(self, request):
+        bot_username = (getattr(settings, "TELEGRAM_BOT_USERNAME", "") or "").lstrip("@").strip()
+        if not bot_username:
+            return Response(
+                {"detail": "Telegram bot username is not configured on the server."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        code = secrets.token_urlsafe(24)  # 32 URL-safe chars, within Telegram's 64-char start payload limit
+        cache.set(f"tg_link:{code}", request.user.user_id, timeout=600)
+        return Response(
+            {
+                "url": f"https://t.me/{bot_username}?start={code}",
+                "bot_username": bot_username,
+                "expires_in": 600,
+            }
+        )
+
+
+class TelegramWebhookView(APIView):
+    """Receive Telegram Bot API updates securely and auto-link /start <code> sessions."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    def post(self, request):
+        expected_secret = (getattr(settings, "TELEGRAM_WEBHOOK_SECRET", "") or "").strip()
+        received_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not expected_secret or not hmac.compare_digest(received_secret, expected_secret):
+            return Response({"detail": "Forbidden."}, status=status.HTTP_403_FORBIDDEN)
+
+        message = request.data.get("message") or request.data.get("edited_message") or {}
+        chat = message.get("chat") or {}
+        chat_id = chat.get("id")
+        if chat_id is None or chat.get("type") != "private":
+            return Response({"ok": True})
+
+        text = (message.get("text") or "").strip()
+        if not text.startswith("/start"):
+            return Response({"ok": True})
+
+        from apps.community.services import send_telegram_message
+
+        parts = text.split(maxsplit=1)
+        chat_id_str = str(chat_id)
+        base_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+
+        if len(parts) == 2 and parts[1].strip():
+            code = parts[1].strip()
+            cache_key = f"tg_link:{code}"
+            user_id = cache.get(cache_key)
+            if not user_id:
+                send_telegram_message(
+                    chat_id_str,
+                    "This link has expired or was already used.\n"
+                    f"Open {base_url}/settings and tap Connect Telegram again.",
+                )
+                return Response({"ok": True})
+
+            cache.delete(cache_key)
+            if UserPreference.objects.filter(telegram_chat_id=chat_id_str).exclude(user_id=user_id).exists():
+                send_telegram_message(
+                    chat_id_str,
+                    "This Telegram account is already linked to another AAU Campus Q&A account. "
+                    "Unlink it in Settings first.",
+                )
+                return Response({"ok": True})
+
+            UserPreference.objects.update_or_create(
+                user_id=user_id,
+                defaults={
+                    "telegram_chat_id": chat_id_str,
+                    "telegram_linked_at": timezone.now(),
+                },
+            )
+            send_telegram_message(
+                chat_id_str,
+                "Connected! You'll now receive AAU Campus Q&A alerts here whenever someone answers "
+                f"your questions, accepts or verifies your answers, or posts official notices.\n\n"
+                f"Manage alerts: {base_url}/settings",
+            )
+            return Response({"ok": True})
+
+        send_telegram_message(
+            chat_id_str,
+            "Welcome to AAU Campus Q&A Alerts!\n"
+            f"To connect automatically, open {base_url}/settings and tap Connect Telegram.\n\n"
+            f"Your Chat ID: {chat_id_str}",
+        )
+        return Response({"ok": True})
 
 
 class AdminUsersListView(APIView):

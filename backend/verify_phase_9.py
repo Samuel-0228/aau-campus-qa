@@ -357,6 +357,145 @@ def main():
             f"create={q_create_ser.errors} edit={q_edit_ser.errors}",
         )
 
+        # Telegram one-click connect, secret-protected webhook & retry command
+        from django.core.management import call_command
+        from apps.accounts.models import UserPreference
+        from apps.community.models import DeliveryStatus, Notification, NotificationType, TelegramDelivery
+        from apps.qa.models import Answer, QuestionFollow
+
+        tg_user = AppUser.objects.create(
+            full_name="TG Link Check",
+            email="p9-tg-link@aau.edu.et",
+            password_hash="!",
+            role=UserRole.STUDENT,
+            account_status="ACTIVE",
+            year_level="2ND",
+            is_email_verified=True,
+            department_id=dept_for_reg.department_id,
+        )
+        tg_answerer = AppUser.objects.create(
+            full_name="TG Answerer",
+            email="p9-tg-ans@aau.edu.et",
+            password_hash="!",
+            role=UserRole.STUDENT,
+            account_status="ACTIVE",
+            year_level="3RD",
+            is_email_verified=True,
+            department_id=dept_for_reg.department_id,
+        )
+        tg_token = issue_auth_token(tg_user)
+        tg_ans_token = issue_auth_token(tg_answerer)
+        tg_q = None
+        try:
+            r_bad_wh = client.post(
+                "/api/v1/auth/telegram/webhook/",
+                data=json.dumps({"message": {"chat": {"id": 999111222, "type": "private"}, "text": "/start"}}),
+                content_type="application/json",
+                HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wrong-secret",
+            )
+            check("Telegram webhook rejects wrong secret (403)", r_bad_wh.status_code == 403, f"got {r_bad_wh.status_code}")
+
+            with patch("django.conf.settings.TELEGRAM_BOT_USERNAME", "aau_campus_qa_bot"), patch(
+                "django.conf.settings.TELEGRAM_WEBHOOK_SECRET", "wh-secret-test"
+            ), patch("apps.community.services.send_telegram_message", return_value=(True, None)) as mock_send:
+                r_conn = client.post(
+                    "/api/v1/auth/preferences/telegram/connect/",
+                    HTTP_AUTHORIZATION=f"Bearer {tg_token}",
+                )
+                deep_url = r_conn.json().get("url", "") if r_conn.status_code == 200 else ""
+                start_code = deep_url.split("?start=")[-1] if "?start=" in deep_url else ""
+                check(
+                    "Telegram connect returns valid deep link (<=64 char code)",
+                    r_conn.status_code == 200 and deep_url.startswith("https://t.me/aau_campus_qa_bot?start=") and 16 <= len(start_code) <= 64,
+                    deep_url,
+                )
+
+                # Group chat must be ignored
+                client.post(
+                    "/api/v1/auth/telegram/webhook/",
+                    data=json.dumps({"message": {"chat": {"id": -100123, "type": "supergroup"}, "text": f"/start {start_code}"}}),
+                    content_type="application/json",
+                    HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-test",
+                )
+                linked_group = UserPreference.objects.filter(user=tg_user, telegram_chat_id="-100123").exists()
+
+                # Valid private /start <code> links account & consumes token
+                r_wh = client.post(
+                    "/api/v1/auth/telegram/webhook/",
+                    data=json.dumps({"message": {"chat": {"id": 999111222, "type": "private"}, "text": f"/start {start_code}"}}),
+                    content_type="application/json",
+                    HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-test",
+                )
+                pref_after = UserPreference.objects.filter(user=tg_user).first()
+                check(
+                    "Telegram webhook links private chat_id & ignores group chat",
+                    r_wh.status_code == 200 and not linked_group and bool(pref_after) and pref_after.telegram_chat_id == "999111222",
+                    f"status={r_wh.status_code} chat={pref_after.telegram_chat_id if pref_after else None}",
+                )
+
+                # Replay with another chat_id must NOT overwrite tg_user
+                client.post(
+                    "/api/v1/auth/telegram/webhook/",
+                    data=json.dumps({"message": {"chat": {"id": 888777666, "type": "private"}, "text": f"/start {start_code}"}}),
+                    content_type="application/json",
+                    HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-test",
+                )
+                pref_after.refresh_from_db()
+                check("One-time Telegram link token cannot be replayed", pref_after.telegram_chat_id == "999111222")
+
+                # Ask question (auto-follow) -> another user answers -> Telegram alert sent to author
+                r_q = client.post(
+                    "/api/v1/questions/",
+                    data=json.dumps({
+                        "title": "Telegram notification test question?",
+                        "body_markdown": "",
+                        "department_id": dept_for_reg.department_id,
+                        "tags": ["registration"],
+                    }),
+                    content_type="application/json",
+                    HTTP_AUTHORIZATION=f"Bearer {tg_token}",
+                )
+                tg_q = Question.objects.get(pk=r_q.json()["question_id"]) if r_q.status_code == 201 else None
+                mock_send.reset_mock()
+                with patch("django.conf.settings.TELEGRAM_BOT_TOKEN", "bot-token-test"):
+                    r_a = client.post(
+                        f"/api/v1/questions/{tg_q.question_id}/answers/",
+                        data=json.dumps({"body_markdown": "You can check the department office during morning hours."}),
+                        content_type="application/json",
+                        HTTP_AUTHORIZATION=f"Bearer {tg_ans_token}",
+                    )
+                delivered = TelegramDelivery.objects.filter(notification__user=tg_user, status=DeliveryStatus.SENT).exists()
+                check(
+                    "Answering a question sends Telegram alert to linked author",
+                    r_a.status_code == 201 and delivered and mock_send.called,
+                    f"ans_status={r_a.status_code} delivered={delivered}",
+                )
+
+                # Retry command marks failed delivery SENT when Telegram recovers
+                n_retry = Notification.objects.create(
+                    user=tg_user,
+                    notification_type=NotificationType.ANSWER,
+                    message="Retry check",
+                    link_url=f"/questions/{tg_q.question_id}",
+                )
+                d_retry = TelegramDelivery.objects.create(
+                    notification=n_retry, status=DeliveryStatus.FAILED, attempts=1, last_error="temp blip"
+                )
+                with patch("django.conf.settings.TELEGRAM_BOT_TOKEN", "bot-token-test"):
+                    call_command("retry_telegram_deliveries")
+                d_retry.refresh_from_db()
+                check("retry_telegram_deliveries recovers FAILED delivery", d_retry.status == DeliveryStatus.SENT, d_retry.status)
+        finally:
+            if tg_q:
+                Answer.objects.filter(question=tg_q).delete()
+                QuestionFollow.objects.filter(question=tg_q).delete()
+                tg_q.delete()
+            TelegramDelivery.objects.filter(notification__user=tg_user).delete()
+            Notification.objects.filter(user=tg_user).delete()
+            UserPreference.objects.filter(user__in=[tg_user, tg_answerer]).delete()
+            tg_user.delete()
+            tg_answerer.delete()
+
     print(f"\nPhase 9 verification: {PASSED} passed, {FAILED} failed.")
     sys.exit(0 if FAILED == 0 else 1)
 

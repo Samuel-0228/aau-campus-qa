@@ -119,6 +119,7 @@ export default function QuestionDetailPage() {
   const [flagTarget, setFlagTarget] = useState<{ type: "question" | "answer"; id: number } | null>(null);
   const [flagReason, setFlagReason] = useState<"SPAM" | "DUPLICATE" | "INACCURATE_PROCEDURE" | "HARASSMENT">("INACCURATE_PROCEDURE");
   const [flagNotes, setFlagNotes] = useState("");
+  const [showTgNudge, setShowTgNudge] = useState(false);
 
   const canVerify = Boolean(
     user && (user.role === "INSTRUCTOR" || user.role === "DEPT_ADMIN" || user.role === "SYSTEM_ADMIN")
@@ -139,6 +140,20 @@ export default function QuestionDetailPage() {
   useEffect(() => {
     if (Number.isFinite(questionId)) void loadThread();
   }, [questionId, loadThread]);
+
+  useEffect(() => {
+    if (!user || !question?.is_owner) {
+      setShowTgNudge(false);
+      return;
+    }
+    apiRequest<{ telegram_chat_id: string | null; telegram_bot_username: string | null }>(
+      "/auth/preferences/"
+    )
+      .then((prefs) => {
+        setShowTgNudge(Boolean(prefs.telegram_bot_username && !prefs.telegram_chat_id));
+      })
+      .catch(() => setShowTgNudge(false));
+  }, [user, question?.is_owner]);
 
   const handleFollow = async () => {
     if (!question) return;
@@ -513,6 +528,16 @@ export default function QuestionDetailPage() {
                     )}
                   </div>
                 </div>
+
+                {showTgNudge && (
+                  <div className="field-hint" style={{ marginBlockStart: 12 }}>
+                    <Link href="/settings" className="text-link-coral">
+                      {isAm
+                        ? "መልስ ሲመጣ በቴሌግራም ማሳወቂያ ለማግኘት ቴሌግራምን ያገናኙ →"
+                        : "Get notified on Telegram when someone answers →"}
+                    </Link>
+                  </div>
+                )}
 
                 {flagTarget?.type === "question" && flagTarget.id === question.question_id && (
                   <form className="verify-box" onSubmit={handleFlagSubmit} style={{ marginBlockStart: 12 }}>
