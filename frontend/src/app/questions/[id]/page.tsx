@@ -401,8 +401,6 @@ export default function QuestionDetailPage() {
                       <textarea
                         id="edit-q-body"
                         className="textarea-input"
-                        required
-                        minLength={10}
                         maxLength={5000}
                         value={qEditBody}
                         onChange={(e) => setQEditBody(e.target.value)}
@@ -436,9 +434,9 @@ export default function QuestionDetailPage() {
                       </button>
                     </div>
                   </form>
-                ) : (
+                ) : question.body_markdown.trim() ? (
                   <MarkdownBlock content={question.body_markdown} />
-                )}
+                ) : null}
 
                 {question.attachment_url && (
                   <img

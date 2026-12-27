@@ -277,20 +277,18 @@ export default function AskQuestionPage() {
 
                 <div className="field-group">
                   <label className="field-label" htmlFor="q-body">
-                    {isAm ? "ዝርዝር ጥያቄ (Markdown / ኮድ ይደገፋል) *" : "Question details (Markdown & code blocks supported) *"}
+                    {isAm ? "ዝርዝር ጥያቄ (አማራጭ)" : "Question details (optional)"}
                   </label>
                   <textarea
                     id="q-body"
-                    required
-                    minLength={10}
                     maxLength={5000}
                     className="textarea-input"
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder={
                       isAm
-                        ? "ጥያቄዎን በዝርዝር ይጻፉ። ኮድ ለማካተት ``` ይጠቀሙ።"
-                        : "Explain what you tried or which step is unclear. Wrap code in ``` fences."
+                        ? "ተጨማሪ ማብራሪያ ወይም ኮድ ያክሉ (አማራጭ)።"
+                        : "Add extra context or code (optional). Wrap code in ``` fences."
                     }
                   />
                   <span className="field-hint">{body.length} / 5,000</span>

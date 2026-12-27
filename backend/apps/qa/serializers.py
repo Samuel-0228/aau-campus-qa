@@ -279,7 +279,7 @@ class QuestionDetailSerializer(QuestionListSerializer):
 
 class QuestionCreateSerializer(serializers.Serializer):
     title = serializers.CharField(min_length=10, max_length=150)
-    body_markdown = serializers.CharField(min_length=10, max_length=5000)
+    body_markdown = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
     department_id = serializers.IntegerField()
     course_id = serializers.IntegerField(required=False, allow_null=True)
     tags = serializers.ListField(
@@ -297,9 +297,9 @@ class QuestionCreateSerializer(serializers.Serializer):
         return title
 
     def validate_body_markdown(self, value: str) -> str:
+        if not value or not value.strip():
+            return ""
         cleaned = sanitize_markdown_text(value)
-        if len(cleaned) < 10:
-            raise serializers.ValidationError("Question body must be at least 10 characters.")
         if len(cleaned) > 5000:
             raise serializers.ValidationError("Question body cannot exceed 5,000 characters.")
         return cleaned
@@ -328,10 +328,12 @@ class QuestionCreateSerializer(serializers.Serializer):
 
 class QuestionEditSerializer(serializers.Serializer):
     title = serializers.CharField(min_length=10, max_length=150, required=False)
-    body_markdown = serializers.CharField(min_length=10, max_length=5000)
+    body_markdown = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
     edit_summary = serializers.CharField(min_length=3, max_length=200)
 
     def validate_body_markdown(self, value: str) -> str:
+        if not value or not value.strip():
+            return ""
         return sanitize_markdown_text(value)
 
 

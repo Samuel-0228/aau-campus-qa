@@ -338,6 +338,25 @@ def main():
         finally:
             temp_otp_user.delete()
 
+        # Optional question details check
+        from apps.qa.serializers import QuestionCreateSerializer, QuestionEditSerializer
+        q_create_ser = QuestionCreateSerializer(data={
+            "title": "Where do I submit my clearance slip?",
+            "body_markdown": "",
+            "department_id": dept_for_reg.department_id,
+            "tags": ["registration"],
+        })
+        q_edit_ser = QuestionEditSerializer(data={
+            "title": "Where do I submit my clearance slip?",
+            "body_markdown": "",
+            "edit_summary": "Removed extra note",
+        })
+        check(
+            "Question details (body_markdown) is optional on create & edit",
+            q_create_ser.is_valid() and q_edit_ser.is_valid(),
+            f"create={q_create_ser.errors} edit={q_edit_ser.errors}",
+        )
+
     print(f"\nPhase 9 verification: {PASSED} passed, {FAILED} failed.")
     sys.exit(0 if FAILED == 0 else 1)
 
