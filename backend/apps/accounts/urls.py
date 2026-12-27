@@ -11,7 +11,9 @@ from .views import (
     RegisterView,
     ResendOtpView,
     ResetPasswordView,
+    TelegramConnectView,
     TelegramLinkView,
+    TelegramWebhookView,
     VerifyOtpView,
 )
 
@@ -26,6 +28,8 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="auth-me"),
     path("preferences/", PreferencesView.as_view(), name="auth-preferences"),
     path("preferences/telegram/", TelegramLinkView.as_view(), name="auth-telegram"),
+    path("preferences/telegram/connect/", TelegramConnectView.as_view(), name="auth-telegram-connect"),
+    path("telegram/webhook/", TelegramWebhookView.as_view(), name="auth-telegram-webhook"),
     path("admin/users/", AdminUsersListView.as_view(), name="auth-admin-users"),
     path("admin/users/<int:user_id>/review/", AdminReviewUserView.as_view(), name="auth-admin-review"),
 ]

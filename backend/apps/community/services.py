@@ -56,6 +56,23 @@ def _user_allows_telegram(pref: UserPreference, notification_type: str) -> bool:
     return True
 
 
+def send_telegram_message(chat_id: str, text: str) -> tuple[bool, str | None]:
+    """Send a plain-text message via Telegram Bot API; returns (ok, error_message)."""
+    token = getattr(settings, "TELEGRAM_BOT_TOKEN", "") or ""
+    if not token:
+        return False, "TELEGRAM_BOT_TOKEN not configured (graceful fallback to in-app)."
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps({"chat_id": str(chat_id), "text": text}).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            if 200 <= resp.status < 300:
+                return True, None
+            return False, f"HTTP {resp.status}"
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return False, str(exc)[:300]
+
+
 def attempt_telegram_delivery(
     delivery: TelegramDelivery,
     chat_id: str,
@@ -65,14 +82,7 @@ def attempt_telegram_delivery(
     if delivery.attempts >= MAX_TELEGRAM_ATTEMPTS:
         return False
 
-    token = getattr(settings, "TELEGRAM_BOT_TOKEN", "") or ""
     delivery.attempts += 1
-
-    if not token:
-        delivery.status = DeliveryStatus.FAILED
-        delivery.last_error = "TELEGRAM_BOT_TOKEN not configured (graceful fallback to in-app)."
-        delivery.save(update_fields=["status", "attempts", "last_error"])
-        return False
 
     # RPT-06: Format Telegram alert with notification type badge, message, and direct PWA deep link
     base_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
@@ -81,24 +91,19 @@ def attempt_telegram_delivery(
     if notif.link_url:
         full_link = notif.link_url if notif.link_url.startswith("http") else f"{base_url}{notif.link_url}"
         text_lines.append(f"Open: {full_link}")
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = json.dumps({"chat_id": chat_id, "text": "\n".join(text_lines)}).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            if 200 <= resp.status < 300:
-                delivery.status = DeliveryStatus.SENT
-                delivery.sent_at = timezone.now()
-                delivery.last_error = None
-                delivery.save(update_fields=["status", "attempts", "sent_at", "last_error"])
-                return True
-            delivery.status = DeliveryStatus.FAILED
-            delivery.last_error = f"HTTP {resp.status}"
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        delivery.status = DeliveryStatus.FAILED
-        delivery.last_error = str(exc)[:300]
-        logger.warning("Telegram delivery failed for notif %s: %s", notif.notification_id, exc)
 
+    ok, err_msg = send_telegram_message(chat_id, "\n".join(text_lines))
+    if ok:
+        delivery.status = DeliveryStatus.SENT
+        delivery.sent_at = timezone.now()
+        delivery.last_error = None
+        delivery.save(update_fields=["status", "attempts", "sent_at", "last_error"])
+        return True
+
+    delivery.status = DeliveryStatus.FAILED
+    delivery.last_error = err_msg
+    if err_msg and "not configured" not in err_msg:
+        logger.warning("Telegram delivery failed for notif %s: %s", notif.notification_id, err_msg)
     delivery.save(update_fields=["status", "attempts", "last_error"])
     return False
 
