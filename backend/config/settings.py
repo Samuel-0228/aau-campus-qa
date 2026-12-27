@@ -47,6 +47,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
 ] + (
     ["whitenoise.middleware.WhiteNoiseMiddleware"]
     if importlib.util.find_spec("whitenoise")
@@ -103,7 +104,7 @@ if DATABASE_URL:
             "PASSWORD": unquote(_db.password or ""),
             "HOST": _db.hostname or "127.0.0.1",
             "PORT": str(_db.port or 5432),
-            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "300")),
             "OPTIONS": _db_options,
         }
     }
@@ -153,20 +154,26 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Shared cache for rate limiting & logout token revocation (use REDIS_URL in multi-worker prod)
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
+_THROTTLE_CACHE = {
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "LOCATION": "campus-qa-throttle",
+}
 if REDIS_URL:
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.redis.RedisCache",
             "LOCATION": REDIS_URL,
             "KEY_PREFIX": "campus_qa",
-        }
+        },
+        "throttle": _THROTTLE_CACHE,
     }
 else:
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
             "LOCATION": "campus-qa-local",
-        }
+        },
+        "throttle": _THROTTLE_CACHE,
     }
 
 # CORS & CSRF configuration for Next.js frontend
@@ -190,8 +197,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttles.LocalAnonRateThrottle",
+        "apps.core.throttles.LocalUserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("DRF_THROTTLE_ANON", "200/minute"),

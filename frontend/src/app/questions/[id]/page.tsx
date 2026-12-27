@@ -979,6 +979,12 @@ export default function QuestionDetailPage() {
                     </Link>{" "}
                     {isAm ? "" : "with your @aau.edu.et account to submit an answer."}
                   </p>
+                ) : user.role === "STUDENT" && question.is_owner ? (
+                  <p className="field-hint">
+                    {isAm
+                      ? "የራስዎን ጥያቄ መመለስ አይችሉም። ሌላ ተጠቃሚ ሲመልስ ማሳወቂያ ይደርስዎታል።"
+                      : "You can't answer your own question. You'll be notified when someone replies."}
+                  </p>
                 ) : (
                   <form onSubmit={handlePostAnswer}>
                     <div className="field-group">

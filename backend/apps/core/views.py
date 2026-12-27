@@ -1,5 +1,6 @@
 import logging
 
+from django.core.cache import caches
 from django.db import connection
 from django.utils import timezone
 from rest_framework import generics, status
@@ -10,6 +11,19 @@ from .models import Course, Department, Tag
 from .serializers import CourseSerializer, DepartmentSerializer, TagSerializer
 
 logger = logging.getLogger(__name__)
+_STATIC_CACHE_TTL = 300
+_CACHE_HEADER = "public, max-age=300, stale-while-revalidate=600"
+
+
+def _cached_list_response(cache_key: str, loader):
+    store = caches["throttle"]
+    data = store.get(cache_key)
+    if data is None:
+        data = loader()
+        store.set(cache_key, data, timeout=_STATIC_CACHE_TTL)
+    resp = Response(data)
+    resp["Cache-Control"] = _CACHE_HEADER
+    return resp
 
 
 @api_view(["GET"])
@@ -61,6 +75,12 @@ class DepartmentListView(generics.ListAPIView):
     serializer_class = DepartmentSerializer
     pagination_class = None
 
+    def list(self, request, *args, **kwargs):
+        return _cached_list_response(
+            "ref:departments",
+            lambda: self.get_serializer(self.get_queryset(), many=True).data,
+        )
+
 
 class CourseListView(generics.ListAPIView):
     """List courses, optionally filtered by ?department=IS."""
@@ -75,6 +95,13 @@ class CourseListView(generics.ListAPIView):
             qs = qs.filter(department__department_code__iexact=dept_code.strip())
         return qs
 
+    def list(self, request, *args, **kwargs):
+        dept = (request.query_params.get("department") or "all").strip().lower()
+        return _cached_list_response(
+            f"ref:courses:{dept}",
+            lambda: self.get_serializer(self.get_queryset(), many=True).data,
+        )
+
 
 class TagListView(generics.ListAPIView):
     """List procedure and academic topic tags."""
@@ -82,3 +109,9 @@ class TagListView(generics.ListAPIView):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
     pagination_class = None
+
+    def list(self, request, *args, **kwargs):
+        return _cached_list_response(
+            "ref:tags",
+            lambda: self.get_serializer(self.get_queryset(), many=True).data,
+        )

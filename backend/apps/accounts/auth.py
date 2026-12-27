@@ -78,11 +78,15 @@ def decode_auth_token(token: str) -> AppUser:
         raise exceptions.AuthenticationFailed("Invalid authentication token.") from exc
 
     jti = payload.get("jti")
-    if jti and cache.get(f"revoked_jti:{jti}"):
+    user_id = payload.get("uid")
+    keys = [f"user_revoked_before:{user_id}"]
+    if jti:
+        keys.append(f"revoked_jti:{jti}")
+    cached = cache.get_many(keys)
+    if jti and cached.get(f"revoked_jti:{jti}"):
         raise exceptions.AuthenticationFailed("Session has been signed out. Please sign in again.")
 
-    user_id = payload.get("uid")
-    revoked_before = cache.get(f"user_revoked_before:{user_id}")
+    revoked_before = cached.get(f"user_revoked_before:{user_id}")
     iat = payload.get("iat")
     if revoked_before is not None and (iat is None or float(iat) < float(revoked_before)):
         raise exceptions.AuthenticationFailed("Session expired due to security update. Please sign in again.")

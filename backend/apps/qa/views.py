@@ -78,7 +78,7 @@ class QuestionListCreateView(generics.ListAPIView):
 
         tag = params.get("tag")
         if tag:
-            qs = qs.filter(tags__tag_name__iexact=tag.strip().lstrip("#"))
+            qs = qs.filter(tags__tag_name__iexact=tag.strip().lstrip("#")).distinct()
 
         status_filter = (params.get("status") or "all").lower()
         if status_filter == "unanswered":
@@ -92,7 +92,7 @@ class QuestionListCreateView(generics.ListAPIView):
         if q:
             qs = qs.filter(Q(title__icontains=q) | Q(body_markdown__icontains=q) | Q(search_text__icontains=q))
 
-        return qs.distinct().order_by("-date_posted", "-question_id")
+        return qs.order_by("-date_posted", "-question_id")
 
     @transaction.atomic
     def post(self, request):
@@ -286,6 +286,12 @@ class AnswerCreateView(APIView):
         question = Question.objects.filter(pk=question_id).first()
         if not question or question.status != QuestionStatus.OPEN:
             return Response({"detail": "Question is not open for new answers."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if question.user_id == request.user.user_id and request.user.role == UserRole.STUDENT:
+            return Response(
+                {"detail": "Students cannot answer their own questions."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         from django.conf import settings as dj_settings
         if not check_posting_limit(request.user.user_id, "answer", max_per_hour=dj_settings.MAX_ANSWERS_PER_HOUR):

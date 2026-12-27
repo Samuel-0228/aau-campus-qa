@@ -456,6 +456,24 @@ def main():
                     HTTP_AUTHORIZATION=f"Bearer {tg_token}",
                 )
                 tg_q = Question.objects.get(pk=r_q.json()["question_id"]) if r_q.status_code == 201 else None
+                # Student cannot answer their own question (403)
+                r_self_ans = client.post(
+                    f"/api/v1/questions/{tg_q.question_id}/answers/",
+                    data=json.dumps({"body_markdown": "Trying to answer my own question should be blocked."}),
+                    content_type="application/json",
+                    HTTP_AUTHORIZATION=f"Bearer {tg_token}",
+                )
+                check("Student cannot answer own question (403)", r_self_ans.status_code == 403, f"got {r_self_ans.status_code}")
+
+                # Reference endpoints set Cache-Control & throttles stay in local memory
+                r_dept = client.get("/api/v1/departments/")
+                check(
+                    "Reference endpoints send Cache-Control & use local throttle",
+                    "max-age=300" in r_dept.get("Cache-Control", "")
+                    and "apps.core.throttles.LocalAnonRateThrottle" in settings.REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"],
+                    r_dept.get("Cache-Control", ""),
+                )
+
                 mock_send.reset_mock()
                 with patch("django.conf.settings.TELEGRAM_BOT_TOKEN", "bot-token-test"):
                     r_a = client.post(

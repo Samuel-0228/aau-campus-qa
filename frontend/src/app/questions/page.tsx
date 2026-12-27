@@ -72,7 +72,7 @@ export default function QuestionsPage() {
       .catch(() => {});
   }, []);
 
-  const fetchQuestions = useCallback(async () => {
+  const fetchQuestions = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -82,7 +82,7 @@ export default function QuestionsPage() {
 
       if (query.trim()) {
         params.set("q", query.trim());
-        const data = await apiRequest<SearchResponse>(`/search/?${params.toString()}`);
+        const data = await apiRequest<SearchResponse>(`/search/?${params.toString()}`, { signal });
         setQuestions(data.results);
         setTotalCount(data.count);
         setSearchMeta(
@@ -91,23 +91,32 @@ export default function QuestionsPage() {
             : null
         );
       } else {
-        const data = await apiRequest<SearchResponse>(`/questions/?${params.toString()}`);
+        const data = await apiRequest<SearchResponse>(`/questions/?${params.toString()}`, { signal });
         setQuestions(data.results);
         setTotalCount(data.count);
         setSearchMeta(null);
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setQuestions([]);
       setTotalCount(0);
       setSearchMeta(null);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [query, courseFilter, tagFilter, statusFilter]);
 
   useEffect(() => {
-    void fetchQuestions();
-  }, [fetchQuestions]);
+    const controller = new AbortController();
+    const delay = query.trim() ? 250 : 0;
+    const timer = setTimeout(() => {
+      void fetchQuestions(controller.signal);
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [fetchQuestions, query]);
 
   return (
     <>
