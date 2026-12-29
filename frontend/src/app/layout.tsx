@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
+import { AuthGate } from "@/components/AuthGate";
 import { SwRegister } from "@/components/SwRegister";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <SwRegister />
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <AuthGate>{children}</AuthGate>
+        </AuthProvider>
       </body>
     </html>
   );

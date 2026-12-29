@@ -1,7 +1,7 @@
 // Minimal offline-first Service Worker for AAU Campus Q&A PWA (NFR-03)
 // Caches only static shell assets; NEVER caches private API responses.
-const CACHE_NAME = "aau-campus-qa-shell-v1";
-const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "aau-campus-qa-shell-v4";
+const SHELL_ASSETS = ["/register", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(() => caches.match("/").then((res) => res || Response.error()))
+      fetch(req).catch(() => caches.match("/register").then((res) => res || Response.error()))
     );
     return;
   }
