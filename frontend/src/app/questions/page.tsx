@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { apiRequest } from "@/lib/api";
@@ -44,10 +43,8 @@ interface SearchResponse {
   results: QuestionSummary[];
 }
 
-function QuestionsPageContent() {
+export default function QuestionsPage() {
   const { locale, user } = useAuth();
-  const searchParams = useSearchParams();
-  const urlQuery = searchParams.get("q") || "";
   const isAm = locale === "am";
 
   const [questions, setQuestions] = useState<QuestionSummary[]>([]);
@@ -64,10 +61,6 @@ function QuestionsPageContent() {
   const [pinnedNotices, setPinnedNotices] = useState<
     { notice_id: number; title: string; notice_type: string; expires_at: string; department_code: string | null }[]
   >([]);
-
-  useEffect(() => {
-    setQuery(urlQuery);
-  }, [urlQuery]);
 
   useEffect(() => {
     apiRequest<Course[]>("/courses/?department=IS").then(setCourses).catch(() => {});
@@ -289,13 +282,5 @@ function QuestionsPageContent() {
         </div>
       </main>
     </>
-  );
-}
-
-export default function QuestionsPage() {
-  return (
-    <Suspense fallback={null}>
-      <QuestionsPageContent />
-    </Suspense>
   );
 }

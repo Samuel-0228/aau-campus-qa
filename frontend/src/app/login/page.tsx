@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { PasswordToggleIcon } from "@/components/PasswordToggleIcon";
+import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, apiRequest } from "@/lib/api";
 import { type AppUser, useAuth } from "@/lib/auth";
 
@@ -120,7 +120,10 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthSplitLayout>
+    <>
+      <SiteHeader />
+      <main className="auth-shell">
+        <div className="auth-card">
           <div className="auth-header">
             <div className="auth-mark" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 64 64">
@@ -405,6 +408,8 @@ export default function LoginPage() {
               </div>
             </form>
           )}
-    </AuthSplitLayout>
+        </div>
+      </main>
+    </>
   );
 }
